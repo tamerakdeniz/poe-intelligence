@@ -120,7 +120,7 @@ function Workspace() {
         return;
       }
       if (op === "request") {
-        notify("Talep alındı. Yönetici bakınca davet postası gelir.");
+        notify("Talep alındı. Parolayı yönetici onaylarken belirler.");
         return;
       }
       const result = await response.json();

@@ -32,6 +32,18 @@ export function Members({
   const client = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<"talepler" | "üyeler" | "veriler">("talepler");
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const password = (key: string) => (
+    <input
+      type="password"
+      autoComplete="new-password"
+      placeholder="Parola"
+      value={passwords[key] ?? ""}
+      onChange={(e) =>
+        setPasswords({ ...passwords, [key]: e.target.value })
+      }
+    />
+  );
   useEffect(() => {
     const el = dialog.current;
     if (open && el && !el.open) el.showModal();
@@ -79,7 +91,20 @@ export function Members({
               <li key={row.id}>
                 <strong>{row.email}</strong>
                 <small>{date(row.created)}</small>
-                <Button type="button" onClick={() => run({ action: "accept", request: row.id }, "Davet gönderildi")}>
+                {password(row.id)}
+                <Button
+                  type="button"
+                  onClick={() =>
+                    run(
+                      {
+                        action: "accept",
+                        request: row.id,
+                        password: passwords[row.id] ?? "",
+                      },
+                      "Hesap açıldı. Giriş bu parolayla yapılır.",
+                    )
+                  }
+                >
                   Kabul
                 </Button>
                 <Button type="button" variant="outline" onClick={() => run({ action: "reject", request: row.id }, "Talep reddedildi")}>
@@ -117,6 +142,22 @@ export function Members({
                         {labels[power]}
                       </label>
                     ))}
+                    {password(user.id)}
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        run(
+                          {
+                            action: "password",
+                            user: user.id,
+                            password: passwords[user.id] ?? "",
+                          },
+                          "Parola kaydedildi. Giriş bu parolayla yapılır.",
+                        )
+                      }
+                    >
+                      Parola kaydet
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"

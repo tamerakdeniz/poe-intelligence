@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { demo } from "../lib/auth";
 import { embedded } from "../lib/db";
-import { accept, ask, dropCharacter, roster, wipe } from "../lib/members";
+import { accept, ask, dropCharacter, roster, setPassword, wipe } from "../lib/members";
 import { save } from "../lib/store";
 import { parse } from "../lib/parser";
 import { encode, sample } from "./sample";
@@ -18,10 +18,11 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     auth: {
       admin: {
-        inviteUserByEmail: async () => ({
+        createUser: async () => ({
           data: { user: { id: member } },
           error: null,
         }),
+        updateUserById: async () => ({ data: { user: { id: member } }, error: null }),
       },
       getUser: async () => ({ data: { user: null } }),
     },
@@ -58,7 +59,9 @@ test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
     expect(asked.status).toBe(200);
     const { pending } = await roster(db);
     expect(pending.map((row) => row.email)).toEqual(["exile@example.org"]);
-    await accept(db, pending[0].id);
+    await expect(accept(db, pending[0].id, "short")).rejects.toThrow(/8/);
+    await accept(db, pending[0].id, "archive-pass");
+    await setPassword(db, member, "archive-pass");
     const { character } = await save(db, member, parse(encode(sample)));
     await dropCharacter(db, member, character);
     const after = await roster(db);

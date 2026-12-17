@@ -14,6 +14,7 @@ import {
   membership,
   reject,
   roster,
+  setPassword,
   suspend,
   wipe,
 } from "../../../lib/members";
@@ -214,11 +215,30 @@ export async function POST(r: Request) {
     if (op === "members") {
       if (!access.admin) return json(null, 403);
       const action = z
-        .enum(["accept", "reject", "grant", "suspend", "restore", "drop", "wipe"])
+        .enum([
+          "accept",
+          "reject",
+          "grant",
+          "suspend",
+          "restore",
+          "drop",
+          "wipe",
+          "password",
+        ])
         .parse(data.action);
       try {
         if (action === "accept")
-          await accept(db, z.string().uuid().parse(data.request));
+          await accept(
+            db,
+            z.string().uuid().parse(data.request),
+            z.string().parse(data.password),
+          );
+        if (action === "password")
+          await setPassword(
+            db,
+            z.string().uuid().parse(data.user),
+            z.string().parse(data.password),
+          );
         if (action === "reject")
           await reject(db, z.string().uuid().parse(data.request));
         if (action === "grant")

@@ -14,6 +14,19 @@ import { allowed } from "./auth";
 import type { DB } from "./db";
 
 const memberPowers = powers.slice(0, 3);
+function adminAuth() {
+  return createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  ).auth.admin;
+}
+function passwordOf(value: string) {
+  const password = value.trim();
+  if (password.length < 8 || password.length > 72)
+    throw Error("Parola 8 ile 72 karakter arasında olmalı");
+  return password;
+}
 export async function membership(db: DB, id: string) {
   const [row] = await db
     .select()
@@ -75,23 +88,19 @@ export async function roster(db: DB) {
     .orderBy(c.name);
   return { pending, users, characters: chars };
 }
-export async function accept(db: DB, request: string) {
+export async function accept(db: DB, request: string, password: string) {
   const [row] = await db
     .select()
     .from(requests)
     .where(and(eq(requests.id, request), eq(requests.status, "pending")))
     .limit(1);
   if (!row) throw Error("Talep yok");
-  const supabase = createClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-  const { data, error } = await supabase.auth.admin.inviteUserByEmail(
-    row.email,
-    { redirectTo: process.env.APP_ORIGIN },
-  );
-  if (error || !data.user) throw Error("Davet gönderilemedi");
+  const { data, error } = await adminAuth().createUser({
+    email: row.email,
+    password: passwordOf(password),
+    email_confirm: true,
+  });
+  if (error || !data.user) throw Error("Hesap açılamadı");
   await db
     .insert(profiles)
     .values({
@@ -109,6 +118,20 @@ export async function accept(db: DB, request: string) {
     .update(requests)
     .set({ status: "accepted" })
     .where(eq(requests.id, request));
+}
+export async function setPassword(db: DB, id: string, password: string) {
+  if (allowed(id)) throw Error("Yönetici parolası buradan değişmez");
+  const [row] = await db
+    .select({ id: profiles.id, role: profiles.role })
+    .from(profiles)
+    .where(and(eq(profiles.id, id), eq(profiles.role, "member")))
+    .limit(1);
+  if (!row) throw Error("Üye bulunamadı");
+  const { error } = await adminAuth().updateUserById(id, {
+    password: passwordOf(password),
+    email_confirm: true,
+  });
+  if (error) throw Error("Parola kaydedilemedi");
 }
 export async function reject(db: DB, request: string) {
   await db
