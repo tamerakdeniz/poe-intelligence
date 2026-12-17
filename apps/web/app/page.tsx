@@ -372,15 +372,17 @@ function Workspace() {
           </>
         )}
         <footer>
-          <span>PoE Intelligence</span>
-          <span>
+          <span lang="en">PoE Intelligence</span>
+          <span lang={shown.guest || shown.local || session.isPending || stale ? undefined : "en"}>
             {session.isPending
               ? "Arşiv"
               : shown.guest
                 ? "Herkese açık arşiv · Salt okunur"
-                : (shown.local ? "Yerel arşiv" : "Supabase") +
-                  " · " +
-                  (stale ? "Salt okunur" : "Path of Building")}
+                : shown.local
+                  ? "Yerel arşiv" + (stale ? " · Salt okunur" : "")
+                  : stale
+                    ? "Salt okunur"
+                    : "Path of Building"}
           </span>
         </footer>
       </main>
