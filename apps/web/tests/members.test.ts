@@ -1,7 +1,15 @@
 import { expect, test, vi } from "vitest";
 import { demo } from "../lib/auth";
 import { embedded } from "../lib/db";
-import { accept, ask, dropCharacter, roster, setPassword, wipe } from "../lib/members";
+import {
+  accept,
+  ask,
+  changeOwnPassword,
+  dropCharacter,
+  roster,
+  setPassword,
+  wipe,
+} from "../lib/members";
 import { save } from "../lib/store";
 import { parse } from "../lib/parser";
 import { encode, sample } from "./sample";
@@ -25,6 +33,16 @@ vi.mock("@supabase/supabase-js", () => ({
         updateUserById: async () => ({ data: { user: { id: member } }, error: null }),
       },
       getUser: async () => ({ data: { user: null } }),
+      signInWithPassword: async ({ password }: { password: string }) =>
+        password === "archive-pass" || password === "fresh-archive"
+          ? {
+              data: {
+                user: { id: member },
+                session: { access_token: "renewed", expires_in: 300 },
+              },
+              error: null,
+            }
+          : { data: { session: null, user: null }, error: { message: "invalid" } },
     },
   }),
 }));
@@ -62,6 +80,31 @@ test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
     await expect(accept(db, pending[0].id, "short")).rejects.toThrow(/8/);
     await accept(db, pending[0].id, "archive-pass");
     await setPassword(db, member, "archive-pass");
+    await expect(
+      changeOwnPassword("exile@example.org", member, "archive-pass", "short"),
+    ).rejects.toThrow(/8/);
+    await expect(
+      changeOwnPassword("exile@example.org", member, "wrong-pass", "fresh-archive"),
+    ).rejects.toThrow(/yanlış/);
+    expect(
+      (await changeOwnPassword("exile@example.org", member, "archive-pass", "fresh-archive"))
+        .access_token,
+    ).toBe("renewed");
+    const own = await POST(
+      new Request("https://example.org/api/workspace", {
+        method: "POST",
+        headers: {
+          origin: "https://example.org",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          op: "password",
+          current: "archive-pass",
+          next: "fresh-archive",
+        }),
+      }),
+    );
+    expect(own.status).toBe(401);
     const { character } = await save(db, member, parse(encode(sample)));
     await dropCharacter(db, member, character);
     const after = await roster(db);

@@ -91,6 +91,7 @@ export function ArchiveNavigation({
   importing,
   transfer,
   logout,
+  password,
   signin,
   members,
   select,
@@ -100,6 +101,7 @@ export function ArchiveNavigation({
   importing: boolean;
   transfer: () => void;
   logout: () => void;
+  password: () => void;
   signin: () => void;
   members: () => void;
   select: (id: string) => void;
@@ -207,9 +209,15 @@ export function ArchiveNavigation({
               </label>
             )}
             {!init.local && !init.guest && (
-              <button aria-label="Çıkış" onClick={logout}>
-                <LogOut />
-              </button>
+              <>
+                <button type="button" onClick={password}>
+                  Parola
+                </button>
+                <button type="button" aria-label="Çıkış" onClick={logout}>
+                  <LogOut />
+                  Çıkış
+                </button>
+              </>
             )}
           </div>
         </div>

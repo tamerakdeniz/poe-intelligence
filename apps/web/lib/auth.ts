@@ -18,6 +18,18 @@ function auth() {
     { auth: { persistSession: false, autoRefreshToken: false } },
   ).auth;
 }
+const hostCookie = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "strict" as const,
+  path: "/",
+};
+export async function remember(token: string, maxAge: number) {
+  (await cookies()).set("__Host-poe", token, { ...hostCookie, maxAge });
+}
+export async function forget() {
+  (await cookies()).set("__Host-poe", "", { ...hostCookie, maxAge: 0 });
+}
 export async function identity() {
   if (local()) return demo;
   const token = (await cookies()).get("__Host-poe")?.value;
@@ -25,7 +37,7 @@ export async function identity() {
   const {
     data: { user },
   } = await auth().getUser(token);
-  return user && allowed(user.id) ? user.id : null;
+  return user?.id ?? null;
 }
 export async function login(
   email: string,
@@ -36,12 +48,6 @@ export async function login(
   const id = data.session?.user.id;
   if (!data.session || !id || !(permit ? await permit(id) : allowed(id)))
     return false;
-  (await cookies()).set("__Host-poe", data.session.access_token, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "strict",
-    path: "/",
-    maxAge: data.session.expires_in,
-  });
+  await remember(data.session.access_token, data.session.expires_in);
   return true;
 }

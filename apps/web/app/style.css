@@ -228,6 +228,22 @@ nav button[aria-pressed="true"]:before {
 }
 .tools {
   gap: 22px;
+  min-height: 42px;
+}
+@media (min-width: 981px) {
+  header .wrap.mast {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  header .wrap.mast > .brand {
+    justify-self: start;
+  }
+  header .wrap.mast > nav {
+    justify-self: center;
+  }
+  header .wrap.mast > .tools {
+    justify-self: end;
+  }
 }
 .alerts svg {
   width: 20px;
@@ -290,6 +306,11 @@ nav button[aria-pressed="true"]:before {
   position: absolute;
   right: 0;
   pointer-events: none;
+}
+.identity > button {
+  min-height: 36px;
+  gap: 6px;
+  font-size: 13px;
 }
 .signal {
   width: 6px;

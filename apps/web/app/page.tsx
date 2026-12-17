@@ -78,8 +78,10 @@ function Workspace() {
     [selection, choose] = useState<Props["selection"]>({}),
     [modal, open] = useState(false),
     [gate, setGate] = useState(false),
+    [account, setAccount] = useState(false),
     [members, setMembers] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
+    passwordDialog = useRef<HTMLDialogElement>(null),
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
   const session = useQuery({
@@ -119,6 +121,11 @@ function Workspace() {
         await client.invalidateQueries();
         return;
       }
+      if (op === "password") {
+        setAccount(false);
+        notify("Parola güncellendi.");
+        return;
+      }
       if (op === "request") {
         notify("Talep alındı. Parolayı yönetici onaylarken belirler.");
         return;
@@ -149,6 +156,10 @@ function Workspace() {
     const el = loginDialog.current;
     if (gate && el && !el.open) el.showModal();
   }, [gate]);
+  useEffect(() => {
+    const el = passwordDialog.current;
+    if (account && el && !el.open) el.showModal();
+  }, [account]);
   const shown = init ?? empty;
   const locked = !!init?.guest && view >= 10;
   const stale = session.data?.stale || h.data?.stale || h.isError;
@@ -180,11 +191,16 @@ function Workspace() {
         }}
         signin={() => setGate(true)}
         members={() => setMembers(true)}
+        password={() => setAccount(true)}
         pending={session.isPending}
         logout={async () => {
-          await post("logout");
-          client.clear();
-          location.reload();
+          try {
+            await post("logout");
+            client.clear();
+            location.assign("/");
+          } catch (e) {
+            notify((e as Error).message);
+          }
         }}
       />
       <main className="wrap">
@@ -436,6 +452,57 @@ function Workspace() {
               <input name="email" type="email" required />
             </label>
             <Button disabled={busy}>Talep gönder</Button>
+          </form>
+        </dialog>
+      )}
+      {account && (
+        <dialog
+          className="gate"
+          ref={passwordDialog}
+          aria-label="Parola"
+          onClose={() => setAccount(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAccount(false);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit("password", new FormData(e.currentTarget));
+            }}
+          >
+            <h2>Parola</h2>
+            <label>
+              Mevcut parola
+              <input
+                name="current"
+                type="password"
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <label>
+              Yeni parola
+              <input
+                name="next"
+                type="password"
+                required
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+              />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <Button disabled={busy}>Kaydet</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAccount(false)}
+              >
+                Kapat
+              </Button>
+            </div>
+            {msg && <p className="warn">{msg}</p>}
           </form>
         </dialog>
       )}

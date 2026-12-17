@@ -21,6 +21,13 @@ function adminAuth() {
     { auth: { persistSession: false, autoRefreshToken: false } },
   ).auth.admin;
 }
+function userAuth() {
+  return createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  ).auth;
+}
 function passwordOf(value: string) {
   const password = value.trim();
   if (password.length < 8 || password.length > 72)
@@ -118,6 +125,27 @@ export async function accept(db: DB, request: string, password: string) {
     .update(requests)
     .set({ status: "accepted" })
     .where(eq(requests.id, request));
+}
+export async function changeOwnPassword(
+  email: string,
+  id: string,
+  current: string,
+  next: string,
+) {
+  if (!email) throw Error("E-posta yok");
+  const password = passwordOf(next);
+  const client = userAuth();
+  const signed = await client.signInWithPassword({ email, password: current });
+  if (signed.error || signed.data.user?.id !== id || !signed.data.session)
+    throw Error("Mevcut parola yanlış");
+  const updated = await adminAuth().updateUserById(id, {
+    password,
+    email_confirm: true,
+  });
+  if (updated.error) throw Error("Parola kaydedilemedi");
+  const again = await client.signInWithPassword({ email, password });
+  if (!again.data.session) throw Error("Parola kaydedildi. Yeniden giriş yapın.");
+  return again.data.session;
 }
 export async function setPassword(db: DB, id: string, password: string) {
   if (allowed(id)) throw Error("Yönetici parolası buradan değişmez");

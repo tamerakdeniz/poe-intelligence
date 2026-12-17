@@ -2,13 +2,13 @@ import { archiveCode } from "../../../lib/archive";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { eq, and, sql, count } from "drizzle-orm";
-import { allowed, local, identity, login } from "../../../lib/auth";
+import { allowed, local, identity, login, remember, forget } from "../../../lib/auth";
 import {
   accept,
   ask,
+  changeOwnPassword,
   dropCharacter,
   grant,
   membership,
@@ -182,7 +182,7 @@ export async function POST(r: Request) {
     const data = await body(r, 4200000);
     const op = z.string().parse(data.op);
     if (op === "logout") {
-      (await cookies()).delete("__Host-poe");
+      await forget();
       return json(true);
     }
     if (op === "login" && !local()) {
@@ -212,6 +212,21 @@ export async function POST(r: Request) {
     if (!(await rate(db, "write:" + owner, 40))) return json(null, 429);
     const access = await membership(db, owner);
     if (!local() && !access.active) return json(null, 403);
+    if (op === "password") {
+      if (local()) return json(null, 403);
+      try {
+        const session = await changeOwnPassword(
+          access.email,
+          owner,
+          z.string().max(256).parse(data.current),
+          z.string().max(256).parse(data.next),
+        );
+        await remember(session.access_token, session.expires_in);
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
+      return json(true);
+    }
     if (op === "members") {
       if (!access.admin) return json(null, 403);
       const action = z
