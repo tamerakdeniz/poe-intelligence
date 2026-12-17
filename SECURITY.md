@@ -1,6 +1,6 @@
 # Güvenlik
 
-Supabase Auth içinde public signup kapatılır. OWNER_IDS ilk izinli UUID'yi belirtir. Çoklu modda virgülle ayrılmış UUID listesi kullanılır. Oturum sunucuda getUser ile doğrulanır. __Host-poe Secure, HttpOnly, SameSite Strict çerezi erişim anahtarı bitince yeniden giriş gerektirir. POST işlemleri APP_ORIGIN ve JSON kontrolü yapar. Oturumdan çıkış çerezi kaldırır. Paylaşımlı cihazlarda IndexedDB dahil site verilerini temizleyin.
+Supabase Auth içinde public signup kapatılır. OWNER_IDS ilk izinli UUID'yi belirtir. Çoklu modda virgülle ayrılmış UUID listesi kullanılır. Oturum sunucuda getUser ile doğrulanır. __Host-poe Secure, HttpOnly, SameSite Strict çerezi erişim anahtarı bitince yeniden giriş gerektirir. POST işlemleri APP_ORIGIN ve JSON kontrolü yapar. Oturumdan çıkış çerezi kaldırır. Oyun hesabının yenileme anahtarı yalnızca game_links tablosunda durur ve tarayıcıya dönmez. Paylaşımlı cihazlarda IndexedDB dahil site verilerini temizleyin.
 
 REST ve MCP yalnızca hash olarak saklanan 256 bit bearer anahtarları kullanır. Uygulama doğrudan tarayıcıya veritabanı bağlantısı vermez. PostgreSQL tablo sahibinin RLS atlama yetkisi olduğundan servis sorgularındaki sahip filtreleri kritik önemdedir. Ayrı preview veritabanı kullanın. Service role sadece özel arşiv için sunucuda tutulur. private-imports bucket üzerinde public erişime izin vermeyin.
 

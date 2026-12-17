@@ -110,6 +110,21 @@ export const tokens = pgTable(
   },
   (t) => [index("tokens_owner").on(t.owner)],
 );
+export const links = pgTable("game_links", {
+  owner: uuid("owner_id")
+    .primaryKey()
+    .references(() => profiles.id),
+  account: text().notNull(),
+  access: text("access_token").notNull(),
+  refresh: text("refresh_token").notNull(),
+  expires: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+export const oauthStates = pgTable("oauth_states", {
+  state: text().primaryKey(),
+  owner: uuid("owner_id").notNull(),
+  verifier: text().notNull(),
+  expires: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
 export const limits = pgTable("request_limits", {
   key: text().primaryKey(),
   until: timestamp({ withTimezone: true }).notNull(),

@@ -12,6 +12,7 @@ import { X, ChevronRight } from "lucide-react";
 import { post, query } from "./client";
 import { Button, Hero, Overview, Seal, date } from "./ui";
 import { Members } from "./members";
+import { GameLink } from "./game";
 import type { Snapshot } from "../lib/store";
 const Details = dynamic(() => import("./details"));
 const Settings = dynamic(() => import("./settings"));
@@ -80,6 +81,7 @@ function Workspace() {
     [gate, setGate] = useState(false),
     [account, setAccount] = useState(false),
     [members, setMembers] = useState(false),
+    [game, setGame] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
     passwordDialog = useRef<HTMLDialogElement>(null),
     [msg, notify] = useState(""),
@@ -160,6 +162,13 @@ function Workspace() {
     const el = passwordDialog.current;
     if (account && el && !el.open) el.showModal();
   }, [account]);
+  useEffect(() => {
+    const flag = new URLSearchParams(window.location.search).get("game");
+    if (!flag || session.isPending) return;
+    window.history.replaceState(null, "", "/");
+    if (flag === "1" && init && !init.guest) setGame(true);
+    else if (flag !== "1") notify("Oyun hesabı bağlanamadı.");
+  }, [session.isPending, init]);
   const shown = init ?? empty;
   const locked = !!init?.guest && view >= 10;
   const stale = session.data?.stale || h.data?.stale || h.isError;
@@ -191,6 +200,7 @@ function Workspace() {
         }}
         signin={() => setGate(true)}
         members={() => setMembers(true)}
+        game={() => setGame(true)}
         password={() => setAccount(true)}
         pending={session.isPending}
         logout={async () => {
@@ -506,6 +516,16 @@ function Workspace() {
           </form>
         </dialog>
       )}
+      <GameLink
+        open={game}
+        close={() => setGame(false)}
+        notify={notify}
+        saved={(id) => {
+          select(id);
+          navigate(0);
+          setGame(false);
+        }}
+      />
       <Members
         open={members}
         close={() => setMembers(false)}

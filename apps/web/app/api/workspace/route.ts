@@ -39,6 +39,8 @@ import {
 import { tokens, characters, snapshots } from "../../../lib/schema";
 import { parse, planner } from "../../../lib/parser";
 import { refresh } from "../../../lib/market";
+import { capture, listGame, start } from "../../../lib/game";
+import { realms } from "../../../lib/ggg";
 const flag = (key: string) => process.env["ENABLE_" + key] === "true";
 const flags = () =>
   Object.fromEntries(
@@ -292,6 +294,7 @@ export async function POST(r: Request) {
       refresh: "market",
       token: "api",
       revoke: "api",
+      game: "characters",
     };
     if (
       !local() &&
@@ -300,6 +303,23 @@ export async function POST(r: Request) {
       !access.permissions.includes(power[op])
     )
       return json(null, 403);
+    if (op === "game") {
+      if (local()) return json(null, 403);
+      const action = z.enum(["start", "list", "import"]).parse(data.action);
+      try {
+        if (action === "start") return json({ url: await start(db, owner) });
+        if (action === "list") return json(await listGame(db, owner));
+        const saved = await capture(
+          db,
+          owner,
+          z.enum(realms).parse(data.realm),
+          z.string().trim().min(1).max(120).parse(data.name),
+        );
+        return json({ character: saved.character, added: saved.added });
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
+    }
     if (op === "import" || (op === "fixture" && local())) {
       const code =
         op === "fixture"

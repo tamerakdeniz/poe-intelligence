@@ -94,6 +94,7 @@ export function ArchiveNavigation({
   password,
   signin,
   members,
+  game,
   select,
   pending,
 }: Pick<Props, "view" | "init" | "id" | "navigate"> & {
@@ -104,6 +105,7 @@ export function ArchiveNavigation({
   password: () => void;
   signin: () => void;
   members: () => void;
+  game: () => void;
   select: (id: string) => void;
   pending?: boolean;
 }) {
@@ -170,13 +172,20 @@ export function ArchiveNavigation({
             {!pending && init.guest ? (
               <Button onClick={signin}>Giriş</Button>
             ) : !pending ? (
-              <Button
-                disabled={stale}
-                aria-expanded={importing}
-                onClick={transfer}
-              >
-                {importing ? <X /> : <Upload />}Build aktar
-              </Button>
+              <>
+                {!init.local && (
+                  <Button variant="outline" onClick={game}>
+                    Oyunu bağla
+                  </Button>
+                )}
+                <Button
+                  disabled={stale}
+                  aria-expanded={importing}
+                  onClick={transfer}
+                >
+                  {importing ? <X /> : <Upload />}Build aktar
+                </Button>
+              </>
             ) : null}
           </div>
         </div>

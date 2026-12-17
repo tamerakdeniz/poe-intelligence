@@ -853,6 +853,19 @@ dialog.members li {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
+dialog.gate ul {
+  margin: 8px 0 16px;
+  max-height: 40vh;
+  overflow: auto;
+}
+dialog.gate li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
 dialog.members ul {
   margin: 12px 0;
   max-height: 50vh;
