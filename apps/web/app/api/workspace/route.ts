@@ -10,6 +10,8 @@ import { database, hash } from "../../../lib/db";
 import { json, body, headers, rate } from "../../../lib/access";
 import {
   list,
+  directory,
+  characterOwner,
   save,
   history,
   build,
@@ -38,22 +40,45 @@ const flags = () =>
       "GGG_OAUTH",
     ].map((k) => [k, k !== "GGG_OAUTH" && flag(k)]),
   );
+const guestRead = new Set(["history", "series", "build"]);
 export async function GET(r: Request) {
   try {
-    const owner = await identity();
-    if (!owner) return json(null, 401);
+    const session = await identity();
     const db = await database(),
       q = new URL(r.url).searchParams;
     const view = q.get("view");
     if (view === "init") {
-      const info = { owner, local: local(), flags: flags() };
+      if (!session) {
+        const ip = (
+          r.headers.get("x-forwarded-for")?.split(",")[0] || "local"
+        ).slice(0, 64);
+        if (!(await rate(db, "public:init:" + ip, 120))) return json(null, 429);
+        const characters = (await directory(db)).map((row) => ({
+          ...row,
+          share: null,
+        }));
+        return json({
+          owner: "",
+          guest: true,
+          local: false,
+          flags: {},
+          characters,
+        });
+      }
+      const info = {
+        owner: session,
+        guest: false,
+        local: local(),
+        flags: flags(),
+      };
       try {
-        return json({ ...info, characters: await list(db, owner) });
+        return json({ ...info, characters: await list(db, session) });
       } catch {
         return json({ ...info, unavailable: true }, 503);
       }
     }
-    if (view === "tokens")
+    if (!session && !guestRead.has(view || "")) return json(null, 401);
+    if (view === "tokens" && session) {
       return json(
         await db
           .select({
@@ -63,16 +88,17 @@ export async function GET(r: Request) {
             revoked: tokens.revoked,
           })
           .from(tokens)
-          .where(eq(tokens.owner, owner)),
+          .where(eq(tokens.owner, session)),
       );
-    if (view === "usage") {
+    }
+    if (view === "usage" && session) {
       const [stats] = await db
         .select({
           total: count(),
           bytes: sql<number>`pg_database_size(current_database())::float8`,
         })
         .from(snapshots)
-        .where(eq(snapshots.owner, owner));
+        .where(eq(snapshots.owner, session));
       return json({
         ...stats,
         limit: Number(process.env.DB_LIMIT_MB || 500),
@@ -81,6 +107,14 @@ export async function GET(r: Request) {
     }
     const id = z.string().uuid().parse(q.get("id"));
     const page = z.coerce.number().int().min(0).max(10000).parse(q.get("page"));
+    const owner = session ?? (await characterOwner(db, id));
+    if (!owner) return json(null, 404);
+    if (!session) {
+      const ip = (
+        r.headers.get("x-forwarded-for")?.split(",")[0] || "local"
+      ).slice(0, 64);
+      if (!(await rate(db, "public:read:" + ip, 180))) return json(null, 429);
+    }
     if (view === "history") return json(await history(db, owner, id, page));
     if (view === "series")
       return json(
@@ -156,7 +190,7 @@ export async function POST(r: Request) {
           {
             error:
               e instanceof z.ZodError
-                ? "PoB şeması geçersiz"
+                ? "Path of Building şeması geçersiz"
                 : (e as Error).message.slice(0, 100),
           },
           422,

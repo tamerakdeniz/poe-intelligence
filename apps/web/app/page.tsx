@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -25,9 +25,17 @@ type Character = {
 };
 type Init = {
   owner: string;
+  guest: boolean;
   local: boolean;
   characters: Character[];
   flags: Record<string, boolean>;
+};
+const empty: Init = {
+  owner: "",
+  guest: true,
+  local: false,
+  characters: [],
+  flags: {},
 };
 export type Props = {
   id: string;
@@ -65,6 +73,8 @@ function Workspace() {
     [selected, select] = useState(""),
     [selection, choose] = useState<Props["selection"]>({}),
     [modal, open] = useState(false),
+    [gate, setGate] = useState(false),
+    loginDialog = useRef<HTMLDialogElement>(null),
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
   const session = useQuery({
@@ -100,7 +110,8 @@ function Workspace() {
     try {
       const response = await post(op, Object.fromEntries(form));
       if (op === "login") {
-        location.reload();
+        setGate(false);
+        await client.invalidateQueries();
         return;
       }
       const result = await response.json();
@@ -125,38 +136,19 @@ function Workspace() {
       setBusy(false);
     }
   }
-  if (session.isPending)
-    return <main className="animate-pulse">Çalışma alanı yükleniyor…</main>;
-  if (!init)
-    return (
-      <main className="login">
-        <Seal />
-        <h1>PoE Intelligence</h1>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit("login", new FormData(e.currentTarget));
-          }}
-        >
-          <input name="email" placeholder="E-posta" type="email" required />
-          <input
-            type="password"
-            name="password"
-            placeholder="Parola"
-            required
-          />
-          <Button disabled={busy}>Giriş yap</Button>
-          {msg || session.error?.message}
-        </form>
-      </main>
-    );
+  useEffect(() => {
+    const el = loginDialog.current;
+    if (gate && el && !el.open) el.showModal();
+  }, [gate]);
+  const shown = init ?? empty;
+  const locked = !!init?.guest && view >= 10;
   const stale = session.data?.stale || h.data?.stale || h.isError;
   const props = {
     view,
     id,
     history,
     ch: ch!,
-    init,
+    init: shown,
     notify,
     refresh,
     navigate,
@@ -170,9 +162,15 @@ function Workspace() {
         importing={modal}
         select={select}
         transfer={() => {
+          if (shown.guest) {
+            setGate(true);
+            return;
+          }
           open(!modal);
           notify("");
         }}
+        signin={() => setGate(true)}
+        pending={session.isPending}
         logout={async () => {
           await post("logout");
           client.clear();
@@ -190,7 +188,40 @@ function Workspace() {
             Bağlantı yok • Eski veri, salt okunur. Yeni kayıt yapılamaz.
           </p>
         )}
-        {(!ch || modal) && !stale ? (
+        {session.isPending ? (
+          <div className="skeleton" aria-busy="true" aria-label="Arşiv hazırlanıyor">
+            <span />
+            <span />
+            <span />
+          </div>
+        ) : !init ? (
+          <section>
+            <h2>Arşiv açılamadı</h2>
+            <p>{session.error?.message || "Bağlantı kurulamadı."}</p>
+          </section>
+        ) : locked ? (
+          <section>
+            <h2>Bu bölüm oturum ister</h2>
+            <p>
+              Kayıtlı karakterlerin ekipmanı, becerileri ve geçmişi açık.
+              İçe aktarma, kayıt ve ayarlar için giriş gerekir. Yeni üyelik
+              yok.
+            </p>
+            <Button onClick={() => setGate(true)}>Giriş yap</Button>
+          </section>
+        ) : init.guest && !ch ? (
+          <>
+            <Hero
+              name="PoE Intelligence"
+              sub="Path of Exile 2"
+              meta="Kayıtlı karakter arşivi"
+            />
+            <section>
+              <h2>Kayıtlı karakter yok</h2>
+              <p>Arşiv boş. Karakter eklemek giriş ister.</p>
+            </section>
+          </>
+        ) : (!ch || modal) && !stale ? (
           <>
             <Hero
               name="PoE Intelligence"
@@ -199,7 +230,9 @@ function Workspace() {
             />
             <section>
               <h2>Build içe aktar</h2>
-              <p>PoB yapılandırması saklanır. Canlı oyun hesabına erişilmez.</p>
+              <p>
+                Path of Building kodu saklanır. Oyun hesabına girilmez.
+              </p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -213,11 +246,21 @@ function Workspace() {
               >
                 <div className="grid md:grid-cols-2 gap-3">
                   {Object.entries({
-                    name: ch?.name ?? (process.env.NODE_ENV === "development" && init.local ? "WynxuS" : ""),
-                    account: ch?.account ?? (process.env.NODE_ENV === "development" && init.local ? "wynx#4956" : ""),
+                    name:
+                      ch?.name ??
+                      (process.env.NODE_ENV === "development" && init.local
+                        ? "WynxuS"
+                        : ""),
+                    account:
+                      ch?.account ??
+                      (process.env.NODE_ENV === "development" && init.local
+                        ? "wynx#4956"
+                        : ""),
                     league:
                       ch?.league ??
-                      (process.env.NODE_ENV === "development" && init.local ? "Conquerors of Wraeclast" : ""),
+                      (process.env.NODE_ENV === "development" && init.local
+                        ? "Conquerors of Wraeclast"
+                        : ""),
                     platform: ch?.platform ?? "PS5",
                   }).map(([key, value]) => (
                     <label key={key}>
@@ -283,7 +326,7 @@ function Workspace() {
             {view === 0 && ch && s && <Overview {...props} />}
             {view === 1 && (
               <section className="characters">
-                {init.characters.map((c) => (
+                {shown.characters.map((c) => (
                   <button
                     key={c.id}
                     onClick={() => {
@@ -320,11 +363,64 @@ function Workspace() {
         <footer>
           <span>PoE Intelligence</span>
           <span>
-            {init.local ? "Yerel arşiv" : "Supabase"} ·{" "}
-            {stale ? "Salt okunur" : "PoB 2"}
+            {session.isPending
+              ? "Arşiv"
+              : shown.guest
+                ? "Herkese açık arşiv · Salt okunur"
+                : (shown.local ? "Yerel arşiv" : "Supabase") +
+                  " · " +
+                  (stale ? "Salt okunur" : "Path of Building")}
           </span>
         </footer>
       </main>
+      {gate && (
+        <dialog
+          className="gate"
+          ref={loginDialog}
+          aria-label="Giriş"
+          onClose={() => setGate(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setGate(false);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit("login", new FormData(e.currentTarget));
+            }}
+          >
+            <h2>Giriş</h2>
+            <p>
+              Arşiv bu sayfada kalır. Giriş yalnızca içe aktarma ve kayıt
+              içindir.
+            </p>
+            <label>
+              E-posta
+              <input name="email" type="email" required autoComplete="username" />
+            </label>
+            <label>
+              Parola
+              <input
+                type="password"
+                name="password"
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <Button disabled={busy}>Giriş yap</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setGate(false)}
+              >
+                Kapat
+              </Button>
+            </div>
+            {msg && <p className="warn">{msg}</p>}
+          </form>
+        </dialog>
+      )}
     </>
   );
 }

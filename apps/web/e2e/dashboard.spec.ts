@@ -44,7 +44,7 @@ test("import → geçmiş → ekipman → kayıt", async ({ page }) => {
   await click("Demirhane");
   await page.locator("textarea").fill("+10 to maximum Life");
   await expect(page.getByText(/estimated/)).toBeVisible();
-  await click("PoB aktar");
+  await click("Build aktar");
   await page.locator("textarea").fill(encode(sample.replace("42", "44")));
   await click("İçe aktar");
   await expect(page.getByText(/Seviye 44/)).toBeVisible();
@@ -71,7 +71,7 @@ test("mobil görünüm ve erişim", async ({ page, request }) => {
   expect(r.headers()["cache-control"]).toContain("no-store");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "PoB aktar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build aktar" })).toBeVisible();
   await page.getByRole("button", { name: "Menü" }).click();
   await expect(page.getByRole("button", { name: "Karakterler" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -88,7 +88,7 @@ test("arşiv dizini, erişilebilirlik ve altı ekran genişliği", async ({
   const { default: AxeBuilder } = await import("@axe-core/playwright");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "PoB aktar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build aktar" })).toBeVisible();
   if (await page.getByText("Build içe aktar").isVisible()) {
     await page.locator("textarea").fill(encode(sample));
     await page.getByRole("button", { name: "İçe aktar", exact: true }).click();

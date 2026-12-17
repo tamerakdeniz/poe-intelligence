@@ -94,13 +94,17 @@ export function ArchiveNavigation({
   importing,
   transfer,
   logout,
+  signin,
   select,
+  pending,
 }: Pick<Props, "view" | "init" | "id" | "navigate"> & {
   stale: boolean;
   importing: boolean;
   transfer: () => void;
   logout: () => void;
+  signin: () => void;
   select: (id: string) => void;
+  pending?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const group = collections.find((c) => c.views.includes(view))!;
@@ -164,13 +168,17 @@ export function ArchiveNavigation({
             >
               <Bell />
             </button>
-            <Button
-              disabled={stale}
-              aria-expanded={importing}
-              onClick={transfer}
-            >
-              {importing ? <X /> : <Upload />}PoB aktar
-            </Button>
+            {!pending && init.guest ? (
+              <Button onClick={signin}>Giriş</Button>
+            ) : !pending ? (
+              <Button
+                disabled={stale}
+                aria-expanded={importing}
+                onClick={transfer}
+              >
+                {importing ? <X /> : <Upload />}Build aktar
+              </Button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -201,7 +209,7 @@ export function ArchiveNavigation({
                 <ChevronDown />
               </label>
             )}
-            {!init.local && (
+            {!init.local && !init.guest && (
               <button aria-label="Çıkış" onClick={logout}>
                 <LogOut />
               </button>

@@ -63,20 +63,36 @@ export type Snapshot = {
 };
 export const own = (owner: string, id: string) =>
   and(eq(c.owner, owner), eq(c.id, id));
+const roster = {
+  id: c.id,
+  name: c.name,
+  league: c.league,
+  platform: accounts.platform,
+  account: accounts.name,
+  share: c.share,
+};
 export async function list(db: DB, owner: string) {
   return db
-    .select({
-      id: c.id,
-      name: c.name,
-      league: c.league,
-      platform: accounts.platform,
-      account: accounts.name,
-      share: c.share,
-    })
+    .select(roster)
     .from(c)
     .innerJoin(accounts, eq(accounts.id, c.account))
     .where(eq(c.owner, owner))
     .orderBy(c.name);
+}
+export async function directory(db: DB) {
+  return db
+    .select(roster)
+    .from(c)
+    .innerJoin(accounts, eq(accounts.id, c.account))
+    .orderBy(c.name);
+}
+export async function characterOwner(db: DB, id: string) {
+  const [row] = await db
+    .select({ owner: c.owner })
+    .from(c)
+    .where(eq(c.id, id))
+    .limit(1);
+  return row?.owner ?? null;
 }
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 async function ensure(tx: Tx, owner: string, p: typeof seed) {

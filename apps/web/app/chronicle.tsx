@@ -18,9 +18,10 @@ export function Timeline({
   navigate,
   notify,
   refresh,
+  init,
 }: { list: Snapshot[] } & Pick<
   Props,
-  "id" | "navigate" | "notify" | "refresh"
+  "id" | "navigate" | "notify" | "refresh" | "init"
 >) {
   const [selection, pick] = useState(""),
     [note, write] = useState("");
@@ -105,33 +106,35 @@ export function Timeline({
             Eşyaları aç
           </Button>
         </div>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await post("record", {
-                id,
-                rows: [{ kind: "note", name: active.id, note }],
-              });
-              refresh();
-              notify("Not kaydedildi");
-              write("");
-            } catch (e) {
-              notify((e as Error).message);
-            }
-          }}
-        >
-          <label>
-            Kişisel not
-            <input
-              required
-              placeholder="Snapshot notu"
-              value={note}
-              onChange={(e) => write(e.target.value)}
-            />
-          </label>
-          <Button>Not ekle</Button>
-        </form>
+        {!init.guest && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await post("record", {
+                  id,
+                  rows: [{ kind: "note", name: active.id, note }],
+                });
+                refresh();
+                notify("Not kaydedildi");
+                write("");
+              } catch (e) {
+                notify((e as Error).message);
+              }
+            }}
+          >
+            <label>
+              Kişisel not
+              <input
+                required
+                placeholder="Snapshot notu"
+                value={note}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            <Button>Not ekle</Button>
+          </form>
+        )}
       </section>
     </div>
   );

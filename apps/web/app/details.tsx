@@ -61,7 +61,7 @@ export default function Details(props: Props) {
   });
   const goals = useQuery({
     queryKey: ["priority", id],
-    enabled: view === 9,
+    enabled: view === 9 && !init.guest,
     queryFn: () => query<Row[]>({ view: "records", kind: "priority", id }),
   });
   const pager = (more: boolean) =>
@@ -167,7 +167,7 @@ export default function Details(props: Props) {
                   : "İkinci ölçüm bekleniyor"}
             </h2>
             <p>
-              Karşılaştırma için iki snapshot seçin. Yeni bir PoB aktarımında
+              Karşılaştırma için iki snapshot seçin. Yeni bir build aktarımında
               değişen eşyalar, beceriler, pasif düğümler ve ölçümler burada
               listelenir.
             </p>
