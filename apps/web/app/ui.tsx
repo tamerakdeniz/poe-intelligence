@@ -217,7 +217,7 @@ export function Overview({ id, history, ch, init, navigate }: Props) {
       >
         <div className="snapshot">
           <Clock3 />
-          Son aktarım · {date(latest.created)} <span>PoB 2</span>
+          Son aktarım · {date(latest.created)} <span>Path of Building</span>
           <span>{ch.platform}</span>
         </div>
       </Hero>

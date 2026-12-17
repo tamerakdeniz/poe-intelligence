@@ -86,7 +86,7 @@ function ItemInspector({ item, slot }: { item: Item; slot: string }) {
         ))}
       </div>
       <details>
-        <summary>Ham PoB metni</summary>
+        <summary>Ham Path of Building metni</summary>
         <pre>{item.raw}</pre>
       </details>
     </div>
@@ -160,7 +160,7 @@ export function Relics({
                 <ItemInspector item={candidate} slot={item.slot} />
               ) : (
                 <p>
-                  PoB eşya metnini yapıştırarak mevcut yuvadaki katkıları
+                  Path of Building eşya metnini yapıştırarak mevcut yuvadaki katkıları
                   karşılaştırın.
                 </p>
               )}

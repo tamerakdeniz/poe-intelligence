@@ -69,7 +69,7 @@ export function parse(input: string) {
   const root = xml(decode(input)),
     b = one(root, "Build") ?? fail("Build eksik");
   const format = b.a.targetVersion;
-  if (format !== "0_1") fail("Desteklenmeyen PoB sürümü");
+  if (format !== "0_1") fail("Desteklenmeyen Path of Building sürümü");
   const meta = z
     .object({
       level: z.coerce.number().int().min(1).max(100),

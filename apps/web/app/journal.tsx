@@ -116,7 +116,7 @@ export default function Journal({
       )}
       {view === 14 && (
         <section>
-          <h2>PoB ödül ayarları • Tamamlanma bilinmiyor</h2>
+          <h2>Path of Building ödül ayarları • Tamamlanma bilinmiyor</h2>
           {config.data?.value.quests.map((x) => (
             <p key={x.name}>
               {x.name} • {x.string ?? x.boolean}

@@ -199,7 +199,9 @@ export default function Settings({
           </>
         )}
         {last}
-        <p>Son PoB aktarımı • {history[0] && date(history[0].created)}</p>
+        <p>
+          Son Path of Building aktarımı • {history[0] && date(history[0].created)}
+        </p>
         <p>Sağlayıcı faturası, trafik ve önbellek ölçümleri alınmıyor.</p>
       </section>
       <section>
