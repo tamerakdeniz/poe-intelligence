@@ -12,12 +12,10 @@ type Row = {
 };
 const platforms = { poe2: "PC", sony: "PS5", xbox: "Xbox" };
 export function GameLink({
-  open,
   close,
   notify,
   saved,
 }: {
-  open: boolean;
   close: () => void;
   notify: (text: string) => void;
   saved: (id: string) => void;
@@ -29,13 +27,10 @@ export function GameLink({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const el = dialog.current;
-    if (open && el && !el.open) el.showModal();
-  }, [open]);
+    if (el && !el.open) el.showModal();
+  }, []);
   useEffect(() => {
-    if (!open) return;
     let stop = false;
-    setRows(null);
-    setNote("");
     post("game", { action: "list" })
       .then((r) => r.json())
       .then((body) => {
@@ -49,12 +44,15 @@ export function GameLink({
     return () => {
       stop = true;
     };
-  }, [open]);
+  }, []);
   async function begin() {
     setBusy(true);
     try {
       const body = await (await post("game", { action: "start" })).json();
-      location.assign(body.url);
+      const url = new URL(body.url);
+      if (url.origin !== "https://www.pathofexile.com")
+        throw Error("Oyun adresi doğrulanamadı");
+      window.location.href = url.toString();
     } catch (e) {
       notify((e as Error).message);
       setBusy(false);
@@ -73,7 +71,6 @@ export function GameLink({
       setBusy(false);
     }
   }
-  if (!open) return null;
   return (
     <dialog
       className="gate"

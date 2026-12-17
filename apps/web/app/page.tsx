@@ -162,13 +162,18 @@ function Workspace() {
     const el = passwordDialog.current;
     if (account && el && !el.open) el.showModal();
   }, [account]);
+  const [kept, setKept] = useState<string | null>(null);
+  const flag =
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("game");
+  if (flag && flag !== kept) setKept(flag);
+  const returnNote = kept && kept !== "1" ? "Oyun hesabı bağlanamadı." : "";
   useEffect(() => {
-    const flag = new URLSearchParams(window.location.search).get("game");
-    if (!flag || session.isPending) return;
-    window.history.replaceState(null, "", "/");
-    if (flag === "1" && init && !init.guest) setGame(true);
-    else if (flag !== "1") notify("Oyun hesabı bağlanamadı.");
-  }, [session.isPending, init]);
+    if (!kept) return;
+    if (new URLSearchParams(window.location.search).has("game"))
+      window.history.replaceState(null, "", "/");
+  }, [kept]);
   const shown = init ?? empty;
   const locked = !!init?.guest && view >= 10;
   const stale = session.data?.stale || h.data?.stale || h.isError;
@@ -207,16 +212,23 @@ function Workspace() {
           try {
             await post("logout");
             client.clear();
-            location.assign("/");
+            location.reload();
           } catch (e) {
             notify((e as Error).message);
           }
         }}
       />
       <main className="wrap">
-        {msg && (
-          <button role="status" className="notice" onClick={() => notify("")}>
-            {msg} <X />
+        {(msg || returnNote) && (
+          <button
+            role="status"
+            className="notice"
+            onClick={() => {
+              notify("");
+              setKept(null);
+            }}
+          >
+            {msg || returnNote} <X />
           </button>
         )}
         {stale && (
@@ -516,16 +528,21 @@ function Workspace() {
           </form>
         </dialog>
       )}
-      <GameLink
-        open={game}
-        close={() => setGame(false)}
-        notify={notify}
-        saved={(id) => {
-          select(id);
-          navigate(0);
-          setGame(false);
-        }}
-      />
+      {(game || (kept === "1" && init && !init.guest)) && (
+        <GameLink
+          close={() => {
+            setGame(false);
+            setKept(null);
+          }}
+          notify={notify}
+          saved={(id) => {
+            select(id);
+            navigate(0);
+            setGame(false);
+            setKept(null);
+          }}
+        />
+      )}
       <Members
         open={members}
         close={() => setMembers(false)}
