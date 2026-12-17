@@ -14,7 +14,6 @@ import { Button, Hero, Overview, Seal, date } from "./ui";
 import { Members } from "./members";
 import type { Snapshot } from "../lib/store";
 const Details = dynamic(() => import("./details"));
-const Journal = dynamic(() => import("./journal"));
 const Settings = dynamic(() => import("./settings"));
 type Character = {
   id: string;
@@ -303,11 +302,6 @@ function Workspace() {
                       WynxuS dosyasını yükle
                     </Button>
                   )}
-                  {id && (
-                    <Button variant="outline" value="planner" disabled={busy}>
-                      Planner JSON kaydet
-                    </Button>
-                  )}
                 </div>
                 <input type="hidden" name="id" value={id} />
               </form>
@@ -363,9 +357,7 @@ function Workspace() {
             >
               {view >= 2 && view <= 9 ? (
                 <Details {...props} />
-              ) : view >= 10 && view < 17 ? (
-                <Journal {...props} />
-              ) : view >= 17 ? (
+              ) : view === 17 ? (
                 <Settings {...props} />
               ) : null}
             </fieldset>

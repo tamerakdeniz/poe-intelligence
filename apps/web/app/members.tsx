@@ -3,12 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { query, post } from "./client";
 import { Button, date } from "./ui";
-const powers = ["characters", "journal", "market", "api"] as const;
+const powers = ["characters", "journal"] as const;
 const labels: Record<(typeof powers)[number], string> = {
   characters: "Karakter",
   journal: "Kayıt",
-  market: "Pazar",
-  api: "API",
 };
 type Roster = {
   pending: { id: string; email: string; created: string }[];

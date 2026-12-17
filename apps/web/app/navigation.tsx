@@ -3,8 +3,6 @@ import {
   Crown,
   BookOpen,
   Anvil,
-  Scale,
-  Landmark,
   LayoutGrid,
   UserRound,
   Shield,
@@ -80,10 +78,9 @@ const icons = [
 ];
 export const collections = [
   { name: "Sürgün", mark: Crown, views: [0, 1, 2, 3, 4, 5] },
-  { name: "Kronikler", mark: BookOpen, views: [6, 7, 8, 14] },
-  { name: "Demirhane", mark: Anvil, views: [9, 10] },
-  { name: "Pazar", mark: Scale, views: [11, 12, 13] },
-  { name: "Arşiv", mark: Landmark, views: [15, 16, 17, 18, 19] },
+  { name: "Kronikler", mark: BookOpen, views: [6, 7, 8] },
+  { name: "Demirhane", mark: Anvil, views: [9] },
+  { name: "Yedekler", mark: Database, views: [17] },
 ];
 export function ArchiveNavigation({
   view,
@@ -163,13 +160,6 @@ export function ArchiveNavigation({
             ))}
           </nav>
           <div className="tools">
-            <button
-              className="alerts"
-              aria-label="Uyarıları aç"
-              onClick={() => navigate(16)}
-            >
-              <Bell />
-            </button>
             {!pending && init.admin && (
               <Button variant="outline" onClick={members}>
                 Üyeler

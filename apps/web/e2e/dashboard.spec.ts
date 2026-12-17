@@ -51,15 +51,6 @@ test("import → geçmiş → ekipman → kayıt", async ({ page }) => {
   await click("Kronikler");
   await click("Karşılaştır");
   await expect(page.getByText(/Δ/).first()).toBeVisible();
-  await click("Demirhane");
-  await click("Envanter");
-  await page.getByPlaceholder("Ad", { exact: true }).fill("E2E Test");
-  await click("Kaydet");
-  await expect(page.getByText("E2E Test")).toBeVisible();
-  await click("Pazar");
-  await click("Takip listesi");
-  await click("Kaydet");
-  await expect(page.getByText("Soul Core of Tacati")).toBeVisible();
   await click("Sürgün");
   await page.route("**/api/workspace?view=history*", (r) => r.abort());
   await page.reload();
