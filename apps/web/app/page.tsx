@@ -1,0 +1,330 @@
+"use client";
+import { useState } from "react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import dynamic from "next/dynamic";
+import { ArchiveNavigation, labels, collections } from "./navigation";
+import { X, ChevronRight } from "lucide-react";
+import { post, query } from "./client";
+import { Button, Hero, Overview, Seal, date } from "./ui";
+import type { Snapshot } from "../lib/store";
+const Details = dynamic(() => import("./details"));
+const Journal = dynamic(() => import("./journal"));
+const Settings = dynamic(() => import("./settings"));
+type Character = {
+  id: string;
+  name: string;
+  league: string;
+  account: string;
+  platform: string;
+  share: string | null;
+};
+type Init = {
+  owner: string;
+  local: boolean;
+  characters: Character[];
+  flags: Record<string, boolean>;
+};
+export type Props = {
+  id: string;
+  view: number;
+  navigate: (n: number, slot?: string, snapshot?: string) => void;
+  selection: { slot?: string; snapshot?: string };
+  history: Snapshot[];
+  ch: Character;
+  init: Init;
+  notify: (text: string) => void;
+  refresh: () => void;
+};
+export default function Page() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            refetchOnWindowFocus: false,
+            staleTime: 300000,
+          },
+        },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <Workspace />
+    </QueryClientProvider>
+  );
+}
+function Workspace() {
+  const client = useQueryClient();
+  const [view, go] = useState(0),
+    [selected, select] = useState(""),
+    [selection, choose] = useState<Props["selection"]>({}),
+    [modal, open] = useState(false),
+    [msg, notify] = useState(""),
+    [busy, setBusy] = useState(false);
+  const session = useQuery({
+    queryKey: ["init"],
+    queryFn: () => query<Init>({ view: "init" }),
+  });
+  const init = session.data?.value;
+  const ch =
+    init?.characters.find((x) => x.id === selected) ?? init?.characters[0];
+  const id = ch?.id ?? "";
+  const h = useQuery({
+    queryKey: ["history", id],
+    enabled: !!id,
+    queryFn: () =>
+      query<Snapshot[]>({ view: "history", id }, init!.owner, true),
+  });
+  const history = h.data?.value ?? [],
+    latest = history[0],
+    s = latest?.summary;
+  const refresh = () => {
+    void client.invalidateQueries();
+  };
+  const navigate = (n: number, slot?: string, snapshot?: string) => {
+    go(n);
+    choose({ slot, snapshot });
+    open(false);
+    notify("");
+    window.scrollTo(0, 0);
+  };
+  async function submit(op: string, form: FormData) {
+    setBusy(true);
+    notify("");
+    try {
+      const response = await post(op, Object.fromEntries(form));
+      if (op === "login") {
+        location.reload();
+        return;
+      }
+      const result = await response.json();
+      if (result.character) {
+        select(result.character);
+        navigate(0);
+        notify(
+          result.archive === "failed"
+            ? "Snapshot kaydedildi. Ham arşive yazılamadı."
+            : result.added
+              ? "Snapshot kaydedildi."
+              : "İçerik değişmedi. Mevcut snapshot korundu.",
+        );
+      } else {
+        open(false);
+        notify("Plan kaydedildi.");
+      }
+      refresh();
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (session.isPending)
+    return <main className="animate-pulse">Çalışma alanı yükleniyor…</main>;
+  if (!init)
+    return (
+      <main className="login">
+        <Seal />
+        <h1>PoE Intelligence</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit("login", new FormData(e.currentTarget));
+          }}
+        >
+          <input name="email" placeholder="E-posta" type="email" required />
+          <input
+            type="password"
+            name="password"
+            placeholder="Parola"
+            required
+          />
+          <Button disabled={busy}>Giriş yap</Button>
+          {msg || session.error?.message}
+        </form>
+      </main>
+    );
+  const stale = session.data?.stale || h.data?.stale || h.isError;
+  const props = {
+    view,
+    id,
+    history,
+    ch: ch!,
+    init,
+    notify,
+    refresh,
+    navigate,
+    selection,
+  };
+  return (
+    <>
+      <ArchiveNavigation
+        {...props}
+        stale={!!stale}
+        importing={modal}
+        select={select}
+        transfer={() => {
+          open(!modal);
+          notify("");
+        }}
+        logout={async () => {
+          await post("logout");
+          client.clear();
+          location.reload();
+        }}
+      />
+      <main className="wrap">
+        {msg && (
+          <button role="status" className="notice" onClick={() => notify("")}>
+            {msg} <X />
+          </button>
+        )}
+        {stale && (
+          <p className="warn">
+            Bağlantı yok • Eski veri, salt okunur. Yeni kayıt yapılamaz.
+          </p>
+        )}
+        {(!ch || modal) && !stale ? (
+          <>
+            <Hero
+              name="PoE Intelligence"
+              sub="Path of Exile 2"
+              meta="Karakter analizi ve gelişim geçmişi"
+            />
+            <section>
+              <h2>Build içe aktar</h2>
+              <p>PoB yapılandırması saklanır. Canlı oyun hesabına erişilmez.</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submit(
+                    (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                      "value",
+                    ) || "import",
+                    new FormData(e.currentTarget),
+                  );
+                }}
+              >
+                <div className="grid md:grid-cols-2 gap-3">
+                  {Object.entries({
+                    name: ch?.name ?? (process.env.NODE_ENV === "development" && init.local ? "WynxuS" : ""),
+                    account: ch?.account ?? (process.env.NODE_ENV === "development" && init.local ? "wynx#4956" : ""),
+                    league:
+                      ch?.league ??
+                      (process.env.NODE_ENV === "development" && init.local ? "Conquerors of Wraeclast" : ""),
+                    platform: ch?.platform ?? "PS5",
+                  }).map(([key, value]) => (
+                    <label key={key}>
+                      {
+                        (
+                          {
+                            name: "Karakter",
+                            account: "Hesap",
+                            league: "Lig",
+                            platform: "Platform",
+                          } as Record<string, string>
+                        )[key]
+                      }
+                      <input name={key} defaultValue={value} required />
+                    </label>
+                  ))}
+                </div>
+                <textarea
+                  placeholder="Path of Building 2 import kodu"
+                  rows={5}
+                  name="code"
+                />
+                <div className="flex flex-wrap gap-3">
+                  <Button disabled={busy} value="import">
+                    İçe aktar
+                  </Button>
+                  {init.local && (
+                    <Button disabled={busy} value="fixture" variant="outline">
+                      WynxuS dosyasını yükle
+                    </Button>
+                  )}
+                  {id && (
+                    <Button variant="outline" value="planner" disabled={busy}>
+                      Planner JSON kaydet
+                    </Button>
+                  )}
+                </div>
+                <input type="hidden" name="id" value={id} />
+              </form>
+            </section>
+          </>
+        ) : h.isPending ? (
+          <section className="animate-pulse">Özet yükleniyor…</section>
+        ) : (
+          <>
+            {view !== 0 && (
+              <div className="pageTitle">
+                <div>
+                  <small>
+                    {collections.find((c) => c.views.includes(view))?.name}　/　
+                    {ch?.name}
+                  </small>
+                  <h1>{labels[view]}</h1>
+                </div>
+                {s && (
+                  <div className="stamp">
+                    Lv {s.level} · {s.ascendClassName}
+                    <p>Son aktarım · {date(latest.created)}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            {view === 0 && ch && s && <Overview {...props} />}
+            {view === 1 && (
+              <section className="characters">
+                {init.characters.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      select(c.id);
+                      navigate(0);
+                    }}
+                  >
+                    <Seal />
+                    <strong>{c.name}</strong>
+                    <span>{c.league}</span>
+                    <small>
+                      {c.account} · {c.platform}
+                    </small>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </section>
+            )}
+            <fieldset
+              className={"folio view" + view}
+              disabled={!!stale}
+              key={view + id + latest?.id}
+            >
+              {view >= 2 && view <= 9 ? (
+                <Details {...props} />
+              ) : view >= 10 && view < 17 ? (
+                <Journal {...props} />
+              ) : view >= 17 ? (
+                <Settings {...props} />
+              ) : null}
+            </fieldset>
+          </>
+        )}
+        <footer>
+          <span>PoE Intelligence</span>
+          <span>
+            {init.local ? "Yerel arşiv" : "Supabase"} ·{" "}
+            {stale ? "Salt okunur" : "PoB 2"}
+          </span>
+        </footer>
+      </main>
+    </>
+  );
+}
