@@ -11,6 +11,7 @@ import { ArchiveNavigation, labels, collections } from "./navigation";
 import { X, ChevronRight } from "lucide-react";
 import { post, query } from "./client";
 import { Button, Hero, Overview, Seal, date } from "./ui";
+import { Members } from "./members";
 import type { Snapshot } from "../lib/store";
 const Details = dynamic(() => import("./details"));
 const Journal = dynamic(() => import("./journal"));
@@ -27,6 +28,8 @@ type Init = {
   owner: string;
   guest: boolean;
   local: boolean;
+  admin: boolean;
+  permissions: string[];
   characters: Character[];
   flags: Record<string, boolean>;
 };
@@ -34,6 +37,8 @@ const empty: Init = {
   owner: "",
   guest: true,
   local: false,
+  admin: false,
+  permissions: [],
   characters: [],
   flags: {},
 };
@@ -74,6 +79,7 @@ function Workspace() {
     [selection, choose] = useState<Props["selection"]>({}),
     [modal, open] = useState(false),
     [gate, setGate] = useState(false),
+    [members, setMembers] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
@@ -112,6 +118,10 @@ function Workspace() {
       if (op === "login") {
         setGate(false);
         await client.invalidateQueries();
+        return;
+      }
+      if (op === "request") {
+        notify("Talep alındı. Yönetici bakınca davet postası gelir.");
         return;
       }
       const result = await response.json();
@@ -170,6 +180,7 @@ function Workspace() {
           notify("");
         }}
         signin={() => setGate(true)}
+        members={() => setMembers(true)}
         pending={session.isPending}
         logout={async () => {
           await post("logout");
@@ -419,8 +430,26 @@ function Workspace() {
             </div>
             {msg && <p className="warn">{msg}</p>}
           </form>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit("request", new FormData(e.currentTarget));
+            }}
+          >
+            <h2>Hesap iste</h2>
+            <label>
+              E-posta
+              <input name="email" type="email" required />
+            </label>
+            <Button disabled={busy}>Talep gönder</Button>
+          </form>
         </dialog>
       )}
+      <Members
+        open={members}
+        close={() => setMembers(false)}
+        notify={notify}
+      />
     </>
   );
 }

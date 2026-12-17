@@ -27,9 +27,15 @@ export async function identity() {
   } = await auth().getUser(token);
   return user && allowed(user.id) ? user.id : null;
 }
-export async function login(email: string, password: string) {
+export async function login(
+  email: string,
+  password: string,
+  permit?: (id: string) => Promise<boolean>,
+) {
   const { data } = await auth().signInWithPassword({ email, password });
-  if (!data.session || !allowed(data.session.user.id)) return false;
+  const id = data.session?.user.id;
+  if (!data.session || !id || !(permit ? await permit(id) : allowed(id)))
+    return false;
   (await cookies()).set("__Host-poe", data.session.access_token, {
     httpOnly: true,
     secure: true,

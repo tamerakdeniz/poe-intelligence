@@ -1,0 +1,77 @@
+import { expect, test, vi } from "vitest";
+import { demo } from "../lib/auth";
+import { embedded } from "../lib/db";
+import { accept, ask, dropCharacter, roster, wipe } from "../lib/members";
+import { save } from "../lib/store";
+import { parse } from "../lib/parser";
+import { encode, sample } from "./sample";
+import { GET, POST } from "../app/api/workspace/route";
+const member = "00000000-0000-4000-8000-000000000099";
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: () => undefined,
+    set: () => {},
+    delete: () => {},
+  }),
+}));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    auth: {
+      admin: {
+        inviteUserByEmail: async () => ({
+          data: { user: { id: member } },
+          error: null,
+        }),
+      },
+      getUser: async () => ({ data: { user: null } }),
+    },
+  }),
+}));
+test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("DATABASE_URL", "postgres://unused");
+  vi.stubEnv("APP_ORIGIN", "https://example.org");
+  vi.stubEnv("OWNER_IDS", demo);
+  vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test");
+  const scope = globalThis as typeof globalThis & {
+    poedb?: ReturnType<typeof embedded>;
+  };
+  const previous = scope.poedb;
+  const db = await (scope.poedb = embedded());
+  try {
+    const denied = await GET(
+      new Request("https://example.org/api/workspace?view=members"),
+    );
+    expect(denied.status).toBe(401);
+    const asked = await POST(
+      new Request("https://example.org/api/workspace", {
+        method: "POST",
+        headers: {
+          origin: "https://example.org",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ op: "request", email: "exile@example.org" }),
+      }),
+    );
+    expect(asked.status).toBe(200);
+    const { pending } = await roster(db);
+    expect(pending.map((row) => row.email)).toEqual(["exile@example.org"]);
+    await accept(db, pending[0].id);
+    const { character } = await save(db, member, parse(encode(sample)));
+    await dropCharacter(db, member, character);
+    const after = await roster(db);
+    expect(after.characters).toEqual([]);
+    await save(db, member, parse(encode(sample)));
+    await wipe(db, member);
+    expect((await roster(db)).characters).toEqual([]);
+    await expect(wipe(db, demo)).rejects.toThrow(/Yönetici/);
+    await expect(ask(db, "exile@example.org")).rejects.toThrow(/üyeliği var/);
+  } finally {
+    await db.$client.close();
+    if (previous) scope.poedb = previous;
+    else delete scope.poedb;
+    vi.unstubAllEnvs();
+  }
+});

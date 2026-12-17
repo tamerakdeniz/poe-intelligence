@@ -95,6 +95,7 @@ export function ArchiveNavigation({
   transfer,
   logout,
   signin,
+  members,
   select,
   pending,
 }: Pick<Props, "view" | "init" | "id" | "navigate"> & {
@@ -103,6 +104,7 @@ export function ArchiveNavigation({
   transfer: () => void;
   logout: () => void;
   signin: () => void;
+  members: () => void;
   select: (id: string) => void;
   pending?: boolean;
 }) {
@@ -168,6 +170,11 @@ export function ArchiveNavigation({
             >
               <Bell />
             </button>
+            {!pending && init.admin && (
+              <Button variant="outline" onClick={members}>
+                Üyeler
+              </Button>
+            )}
             {!pending && init.guest ? (
               <Button onClick={signin}>Giriş</Button>
             ) : !pending ? (

@@ -821,6 +821,22 @@ dialog.gate {
 dialog.gate::backdrop {
   background: #000c;
 }
+dialog.members {
+  width: min(720px, 94vw);
+}
+dialog.members li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+dialog.members ul {
+  margin: 12px 0;
+  max-height: 50vh;
+  overflow: auto;
+}
 .characters button {
   width: 100%;
   padding: 16px 0;

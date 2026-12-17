@@ -13,9 +13,20 @@ const id = () => uuid().primaryKey().defaultRandom();
 const owner = () => uuid("owner_id").notNull();
 const created = () =>
   timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
+export const powers = ["characters", "journal", "market", "api"] as const;
 export const profiles = pgTable("profiles", {
   id: id(),
+  email: text(),
+  role: text().notNull().default("member"),
+  status: text().notNull().default("active"),
+  permissions: jsonb().$type<string[]>().notNull().default(["characters", "journal", "market"]),
   preferences: jsonb().notNull().default({}),
+});
+export const requests = pgTable("access_requests", {
+  id: id(),
+  email: text().notNull().unique(),
+  created: created(),
+  status: text().notNull().default("pending"),
 });
 export const accounts = pgTable(
   "game_accounts",

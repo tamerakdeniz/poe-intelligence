@@ -5,7 +5,18 @@ import { gzipSync } from "node:zlib";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { eq, and, sql, count } from "drizzle-orm";
-import { local, identity, login } from "../../../lib/auth";
+import { allowed, local, identity, login } from "../../../lib/auth";
+import {
+  accept,
+  ask,
+  dropCharacter,
+  grant,
+  membership,
+  reject,
+  roster,
+  suspend,
+  wipe,
+} from "../../../lib/members";
 import { database, hash } from "../../../lib/db";
 import { json, body, headers, rate } from "../../../lib/access";
 import {
@@ -60,6 +71,8 @@ export async function GET(r: Request) {
         return json({
           owner: "",
           guest: true,
+          admin: false,
+          permissions: [],
           local: false,
           flags: {},
           characters,
@@ -72,12 +85,22 @@ export async function GET(r: Request) {
         flags: flags(),
       };
       try {
-        return json({ ...info, characters: await list(db, session) });
+        const access = await membership(db, session);
+        return json({
+          ...info,
+          admin: access.admin,
+          permissions: access.permissions,
+          characters: await list(db, session),
+        });
       } catch {
         return json({ ...info, unavailable: true }, 503);
       }
     }
     if (!session && !guestRead.has(view || "")) return json(null, 401);
+    if (view === "members" && session) {
+      if (!(await membership(db, session)).admin) return json(null, 403);
+      return json(await roster(db));
+    }
     if (view === "tokens" && session) {
       return json(
         await db
@@ -166,14 +189,82 @@ export async function POST(r: Request) {
       return (await login(
         z.string().email().parse(data.email),
         z.string().max(256).parse(data.password),
+        async (id) => allowed(id) || (await membership(await database(), id)).active,
       ))
         ? json(true)
         : json(null, 401);
+    }
+    if (op === "request") {
+      const db = await database();
+      const ip = (r.headers.get("x-forwarded-for")?.split(",")[0] || "local").slice(0, 64);
+      if (!(await rate(db, "public:request:" + ip, 8))) return json(null, 429);
+      try {
+        await ask(db, z.string().email().parse(data.email));
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
+      return json(true);
     }
     const owner = await identity();
     if (!owner) return json(null, 401);
     const db = await database();
     if (!(await rate(db, "write:" + owner, 40))) return json(null, 429);
+    const access = await membership(db, owner);
+    if (!local() && !access.active) return json(null, 403);
+    if (op === "members") {
+      if (!access.admin) return json(null, 403);
+      const action = z
+        .enum(["accept", "reject", "grant", "suspend", "restore", "drop", "wipe"])
+        .parse(data.action);
+      try {
+        if (action === "accept")
+          await accept(db, z.string().uuid().parse(data.request));
+        if (action === "reject")
+          await reject(db, z.string().uuid().parse(data.request));
+        if (action === "grant")
+          await grant(
+            db,
+            z.string().uuid().parse(data.user),
+            z.array(z.string()).max(8).parse(data.permissions),
+          );
+        if (action === "suspend" || action === "restore")
+          await suspend(
+            db,
+            z.string().uuid().parse(data.user),
+            action === "suspend" ? "suspended" : "active",
+          );
+        if (action === "drop")
+          await dropCharacter(
+            db,
+            z.string().uuid().parse(data.user),
+            z.string().uuid().parse(data.character),
+          );
+        if (action === "wipe") await wipe(db, z.string().uuid().parse(data.user));
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
+      return json(true);
+    }
+    const power: Record<string, string> = {
+      import: "characters",
+      fixture: "characters",
+      planner: "characters",
+      share: "characters",
+      backup: "characters",
+      preview: "characters",
+      restore: "characters",
+      record: "journal",
+      refresh: "market",
+      token: "api",
+      revoke: "api",
+    };
+    if (
+      !local() &&
+      power[op] &&
+      !access.admin &&
+      !access.permissions.includes(power[op])
+    )
+      return json(null, 403);
     if (op === "import" || (op === "fixture" && local())) {
       const code =
         op === "fixture"

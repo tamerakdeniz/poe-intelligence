@@ -1,0 +1,167 @@
+import { and, eq, sql } from "drizzle-orm";
+import { createClient } from "@supabase/supabase-js";
+import {
+  accounts,
+  characters as c,
+  events as e,
+  powers,
+  profiles,
+  requests,
+  snapshots as s,
+  tokens,
+} from "./schema";
+import { allowed } from "./auth";
+import type { DB } from "./db";
+
+const memberPowers = powers.slice(0, 3);
+export async function membership(db: DB, id: string) {
+  const [row] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, id))
+    .limit(1);
+  const admin = allowed(id) || row?.role === "admin";
+  return {
+    admin,
+    active: admin || row?.status === "active",
+    email: row?.email ?? "",
+    status: row?.status ?? (admin ? "active" : "missing"),
+    permissions: admin ? [...powers] : (row?.permissions ?? []),
+  };
+}
+export async function ask(db: DB, email: string) {
+  const [known] = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.email, email))
+    .limit(1);
+  if (known) throw Error("Bu adresin üyeliği var");
+  const [existing] = await db
+    .select()
+    .from(requests)
+    .where(eq(requests.email, email))
+    .limit(1);
+  if (existing?.status === "pending") return;
+  if (existing?.status === "accepted") throw Error("Bu adresin üyeliği var");
+  if (existing)
+    await db
+      .update(requests)
+      .set({ status: "pending", created: new Date() })
+      .where(eq(requests.id, existing.id));
+  else await db.insert(requests).values({ email });
+}
+export async function roster(db: DB) {
+  const pending = await db
+    .select({ id: requests.id, email: requests.email, created: requests.created })
+    .from(requests)
+    .where(eq(requests.status, "pending"))
+    .orderBy(requests.created);
+  const users = await db
+    .select({
+      id: profiles.id,
+      email: profiles.email,
+      role: profiles.role,
+      status: profiles.status,
+      permissions: profiles.permissions,
+      characters: sql<number>`count(${c.id})::int`,
+    })
+    .from(profiles)
+    .leftJoin(c, eq(c.owner, profiles.id))
+    .groupBy(profiles.id)
+    .orderBy(profiles.email);
+  const chars = await db
+    .select({ id: c.id, owner: c.owner, name: c.name, league: c.league })
+    .from(c)
+    .orderBy(c.name);
+  return { pending, users, characters: chars };
+}
+export async function accept(db: DB, request: string) {
+  const [row] = await db
+    .select()
+    .from(requests)
+    .where(and(eq(requests.id, request), eq(requests.status, "pending")))
+    .limit(1);
+  if (!row) throw Error("Talep yok");
+  const supabase = createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const { data, error } = await supabase.auth.admin.inviteUserByEmail(
+    row.email,
+    { redirectTo: process.env.APP_ORIGIN },
+  );
+  if (error || !data.user) throw Error("Davet gönderilemedi");
+  await db
+    .insert(profiles)
+    .values({
+      id: data.user.id,
+      email: row.email,
+      role: "member",
+      status: "active",
+      permissions: [...memberPowers],
+    })
+    .onConflictDoUpdate({
+      target: profiles.id,
+      set: { email: row.email, status: "active" },
+    });
+  await db
+    .update(requests)
+    .set({ status: "accepted" })
+    .where(eq(requests.id, request));
+}
+export async function reject(db: DB, request: string) {
+  await db
+    .update(requests)
+    .set({ status: "rejected" })
+    .where(and(eq(requests.id, request), eq(requests.status, "pending")));
+}
+export async function grant(db: DB, id: string, permissions: string[]) {
+  const chosen = powers.filter((p) => permissions.includes(p));
+  const rows = await db
+    .update(profiles)
+    .set({ permissions: [...chosen] })
+    .where(and(eq(profiles.id, id), eq(profiles.role, "member")))
+    .returning();
+  if (!rows.length) throw Error("Üye bulunamadı");
+}
+export async function suspend(db: DB, id: string, status: "active" | "suspended") {
+  if (allowed(id)) throw Error("Yönetici askıya alınamaz");
+  const rows = await db
+    .update(profiles)
+    .set({ status })
+    .where(and(eq(profiles.id, id), eq(profiles.role, "member")))
+    .returning();
+  if (!rows.length) throw Error("Üye bulunamadı");
+}
+export async function dropCharacter(db: DB, owner: string, id: string) {
+  if (allowed(owner)) throw Error("Yönetici arşivi buradan silinmez");
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ account: c.account })
+      .from(c)
+      .where(and(eq(c.owner, owner), eq(c.id, id)))
+      .limit(1);
+    if (!row) throw Error("Karakter yok");
+    await tx.delete(e).where(and(eq(e.owner, owner), eq(e.character, id)));
+    await tx.delete(s).where(and(eq(s.owner, owner), eq(s.character, id)));
+    await tx.delete(c).where(and(eq(c.owner, owner), eq(c.id, id)));
+    const [left] = await tx
+      .select({ id: c.id })
+      .from(c)
+      .where(eq(c.account, row.account))
+      .limit(1);
+    if (!left)
+      await tx.delete(accounts).where(eq(accounts.id, row.account));
+  });
+}
+export async function wipe(db: DB, owner: string) {
+  if (allowed(owner)) throw Error("Yönetici arşivi buradan silinmez");
+  await db.transaction(async (tx) => {
+    await tx.delete(e).where(eq(e.owner, owner));
+    await tx.delete(s).where(eq(s.owner, owner));
+    await tx.delete(c).where(eq(c.owner, owner));
+    await tx.delete(accounts).where(eq(accounts.owner, owner));
+    await tx.delete(tokens).where(eq(tokens.owner, owner));
+  });
+}
