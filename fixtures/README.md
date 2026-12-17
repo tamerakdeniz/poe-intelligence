@@ -1,0 +1,1 @@
+Yerel PoB 2 kodunu wynxus-pob-import.txt adıyla saklayın. Bu özel dosya ve üretilen JSON Git dışında kalır. Gerçek verinin testlerini çalıştırmak ve karşılaştırılmış JSON üretmek için depo kökünde WRITE_LOCAL_REPORT=1 pnpm test çalıştırın. Python 3 yalnızca bağımsız kontrol için gerekir.
