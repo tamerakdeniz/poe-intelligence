@@ -85,8 +85,10 @@ function Workspace() {
     [account, setAccount] = useState(false),
     [members, setMembers] = useState(false),
     [game, setGame] = useState(false),
+    [pobbin, setPobbin] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
     passwordDialog = useRef<HTMLDialogElement>(null),
+    pobbinDialog = useRef<HTMLDialogElement>(null),
     codeInput = useRef<HTMLTextAreaElement>(null),
     fileInput = useRef<HTMLInputElement>(null),
     [msg, notify] = useState(""),
@@ -172,6 +174,10 @@ function Workspace() {
     const el = passwordDialog.current;
     if (account && el && !el.open) el.showModal();
   }, [account]);
+  useEffect(() => {
+    const el = pobbinDialog.current;
+    if (pobbin && el && !el.open) el.showModal();
+  }, [pobbin]);
   const [kept, setKept] = useState<string | null>(null);
   const flag =
     typeof window === "undefined"
@@ -432,6 +438,14 @@ function Workspace() {
                   >
                     .xml dosyası seç
                   </Button>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => setPobbin(true)}
+                  >
+                    pobb.in aç
+                  </Button>
                   {init.local && (
                     <Button disabled={busy} value="fixture" variant="outline">
                       WynxuS dosyasını yükle
@@ -640,6 +654,72 @@ function Workspace() {
             setKept(null);
           }}
         />
+      )}
+      {pobbin && (
+        <dialog
+          className="gate pobbin"
+          ref={pobbinDialog}
+          aria-label="pobb.in"
+          onClose={() => setPobbin(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPobbin(false);
+          }}
+        >
+          <h2>pobb.in</h2>
+          <p>
+            Build bağlantısını oluşturup kopyalayın, ardından aşağıdaki düğmeyle
+            doğrudan aktarım kutusuna alın.
+          </p>
+          <iframe
+            src="https://pobb.in/"
+            title="pobb.in"
+            referrerPolicy="no-referrer"
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              onClick={async () => {
+                try {
+                  const text = (await navigator.clipboard.readText()).trim();
+                  if (!text) {
+                    notify("Pano boş. Önce pobb.in bağlantısını kopyalayın.");
+                    return;
+                  }
+                  if (codeInput.current) codeInput.current.value = text;
+                  setPobbin(false);
+                  notify("Bağlantı aktarım kutusuna alındı. İçe aktar'a basın.");
+                } catch {
+                  setPobbin(false);
+                  notify(
+                    "Panoya erişilemedi. Kutuya Ctrl/Cmd+V ile yapıştırın.",
+                  );
+                }
+              }}
+            >
+              Panodaki bağlantıyı al
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                window.open(
+                  "https://pobb.in/",
+                  "pobbin",
+                  "popup,width=960,height=720,noopener,noreferrer",
+                );
+              }}
+            >
+              Ayrı pencerede aç
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPobbin(false)}
+            >
+              Kapat
+            </Button>
+          </div>
+        </dialog>
       )}
       <Members
         open={members}
