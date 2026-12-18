@@ -1,8 +1,35 @@
 const agent = "poe-intelligence/1.0 (https://poe.tamerakdeniz.com)";
 const maxBytes = 700_000;
 
-export function rawUrl(input: string): string | null {
+export function poeNinjaUrl(info?: {
+  account?: string;
+  league?: string;
+  name?: string;
+}): string {
+  const account = info?.account?.trim() || "";
+  const league = info?.league?.trim() || "";
+  const name = info?.name?.trim() || "";
+  if (!account) return "https://poe.ninja/poe2/builds";
+  const accountSlug = encodeURIComponent(account.replace("#", "-"));
+  const leagueSlug = league.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (leagueSlug && name)
+    return `https://poe.ninja/poe2/profile/${accountSlug}/${leagueSlug}/character/${encodeURIComponent(name)}`;
+  return `https://poe.ninja/poe2/profile/${accountSlug}`;
+}
+
+export function extractInput(input: string): string {
   const s = input.trim();
+  if (!s) return s;
+  if (s.startsWith("<")) return s;
+  const link = /https?:\/\/(?:www\.)?(?:pobb\.in|pastebin\.com)\/[^\s"'<>]+/i.exec(s);
+  if (link) return link[0];
+  const pob = /(?:^|[\s:])(e[NJ][A-Za-z0-9_-]{80,}={0,2})(?:$|[\s])/.exec(s);
+  if (pob) return pob[1];
+  return s;
+}
+
+export function rawUrl(input: string): string | null {
+  const s = extractInput(input);
   if (!/^https?:\/\//i.test(s) && !/^(www\.)?(pobb\.in|pastebin\.com)\//i.test(s))
     return null;
   let url: URL;
@@ -32,8 +59,9 @@ export async function resolveCode(
   input: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  const url = rawUrl(input);
-  if (!url) return input.trim();
+  const cleaned = extractInput(input);
+  const url = rawUrl(cleaned);
+  if (!url) return cleaned;
   let res: Response;
   try {
     res = await fetchImpl(url, {

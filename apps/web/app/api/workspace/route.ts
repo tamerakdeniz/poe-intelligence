@@ -40,7 +40,7 @@ import {
 } from "../../../lib/store";
 import { tokens, characters, snapshots } from "../../../lib/schema";
 import { parse, planner } from "../../../lib/parser";
-import { resolveCode } from "../../../lib/pob";
+import { extractInput, resolveCode } from "../../../lib/pob";
 import { refresh } from "../../../lib/market";
 import { capture, listGame, start } from "../../../lib/game";
 import { ready, realms } from "../../../lib/ggg";
@@ -350,7 +350,7 @@ export async function POST(r: Request) {
       const b = readCode(code);
       if (typeof b === "string") return json({ error: b }, 422);
       const saved = await save(db, owner, b, profile.parse(data));
-      await keepCode(db, owner, saved.character, raw.trim());
+      await keepCode(db, owner, saved.character, extractInput(raw));
       const archive =
         saved.added && !local()
           ? await archiveCode(owner, saved.character, b, code)

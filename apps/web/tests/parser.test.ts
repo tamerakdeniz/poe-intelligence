@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { describe, test, expect } from "vitest";
 import { decode, parse, planner } from "../lib/parser";
-import { rawUrl, resolveCode } from "../lib/pob";
+import { extractInput, poeNinjaUrl, rawUrl, resolveCode } from "../lib/pob";
 import { encode, sample } from "./sample";
 const file = "../../fixtures/wynxus-pob-import.txt";
 describe.skipIf(!existsSync(file))("WynxuS", () => {
@@ -184,6 +184,26 @@ test("ham XML ve paylaşım bağlantısı desteği", async () => {
   expect(() => rawUrl("https://pobb.in/a/b/c")).toThrow();
 
   const encoded = encode(sample);
+  expect(
+    extractInput(`Import Code for Path of Building\n\n${encoded}\n`),
+  ).toBe(encoded);
+  expect(
+    extractInput("Build linki: https://pobb.in/eQVFNoqVZrza kontrol"),
+  ).toBe("https://pobb.in/eQVFNoqVZrza");
+  expect(
+    poeNinjaUrl({
+      account: "wynx#4956",
+      league: "Conquerors of Wraeclast",
+      name: "WynxuS",
+    }),
+  ).toBe(
+    "https://poe.ninja/poe2/profile/wynx-4956/conquerorsofwraeclast/character/WynxuS",
+  );
+  expect(poeNinjaUrl({ account: "wynx#4956" })).toBe(
+    "https://poe.ninja/poe2/profile/wynx-4956",
+  );
+  expect(poeNinjaUrl()).toBe("https://poe.ninja/poe2/builds");
+
   const fetched = await resolveCode("https://pobb.in/eQVFNoqVZrza", async (url) => {
     expect(url).toBe("https://pobb.in/eQVFNoqVZrza/raw");
     return new Response(encoded, { status: 200 });
