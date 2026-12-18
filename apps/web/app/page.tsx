@@ -13,6 +13,7 @@ import { post, query } from "./client";
 import { Button, Hero, Overview, Seal, date } from "./ui";
 import { Members } from "./members";
 import { GameLink } from "./game";
+import { extractInput, poeNinjaUrl } from "../lib/pob";
 import type { Snapshot } from "../lib/store";
 const Details = dynamic(() => import("./details"));
 const Settings = dynamic(() => import("./settings"));
@@ -87,6 +88,7 @@ function Workspace() {
     [game, setGame] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
     passwordDialog = useRef<HTMLDialogElement>(null),
+    importForm = useRef<HTMLFormElement>(null),
     codeInput = useRef<HTMLTextAreaElement>(null),
     fileInput = useRef<HTMLInputElement>(null),
     [msg, notify] = useState(""),
@@ -298,12 +300,14 @@ function Workspace() {
             <section>
               <h2>Build içe aktar</h2>
               <p>
-                Path of Building 2 kodu, <code>pobb.in</code> bağlantısı veya{" "}
-                <code>.xml</code> build dosyası yapıştırabilir ya da sürükleyip
-                bırakabilirsiniz. Bağlantı veya kod saklanır; Kodu yenile aynı
-                kaynaktan günceller.
+                <code>poe.ninja aç</code> ile karakter sayfanızı açıp{" "}
+                <strong>Import Code for Path of Building</strong> kodunu
+                kopyalayın, ardından <strong>Panodan yakala ve aktar</strong>{" "}
+                düğmesine basın. <code>pobb.in</code> bağlantısı veya{" "}
+                <code>.xml</code> build dosyası da bırakabilirsiniz.
               </p>
               <form
+                ref={importForm}
                 onSubmit={(e) => {
                   e.preventDefault();
                   submit(
@@ -406,15 +410,36 @@ function Workspace() {
                     variant="outline"
                     onClick={async () => {
                       try {
-                        const text = (
+                        const raw = (
                           await navigator.clipboard.readText()
                         ).trim();
-                        if (!text) {
-                          notify("Pano boş.");
+                        if (!raw) {
+                          notify(
+                            "Pano boş. Önce poe.ninja'dan Import Code for Path of Building kodunu kopyalayın.",
+                          );
                           return;
                         }
-                        if (codeInput.current) codeInput.current.value = text;
-                        notify("Panodan yapıştırıldı. İçe aktar'a basın.");
+                        const extracted = extractInput(raw);
+                        if (codeInput.current)
+                          codeInput.current.value = extracted;
+                        const formEl = importForm.current;
+                        if (formEl) {
+                          const fd = new FormData(formEl);
+                          const readyToSend = [
+                            "name",
+                            "account",
+                            "league",
+                            "platform",
+                          ].every((k) => String(fd.get(k) ?? "").trim());
+                          if (readyToSend) {
+                            fd.set("code", extracted);
+                            void submit("import", fd);
+                            return;
+                          }
+                        }
+                        notify(
+                          "Kod yakalandı. Eksik karakter bilgilerini doldurup İçe aktar'a basın.",
+                        );
                       } catch {
                         notify(
                           "Panoya erişilemedi. Kutuya Ctrl/Cmd+V ile yapıştırın.",
@@ -422,7 +447,7 @@ function Workspace() {
                       }
                     }}
                   >
-                    Panodan yapıştır
+                    Panodan yakala ve aktar
                   </Button>
                   <Button
                     type="button"
@@ -437,19 +462,31 @@ function Workspace() {
                     disabled={busy}
                     variant="outline"
                     onClick={() => {
-                      const w = 980,
-                        h = 760,
+                      const fd = importForm.current
+                        ? new FormData(importForm.current)
+                        : null;
+                      const url = poeNinjaUrl({
+                        account: String(fd?.get("account") ?? ""),
+                        league: String(fd?.get("league") ?? ""),
+                        name: String(fd?.get("name") ?? ""),
+                      });
+                      const w = 1040,
+                        h = 780,
                         left = Math.max(
                           0,
-                          Math.round(window.screenX + (window.outerWidth - w) / 2),
+                          Math.round(
+                            window.screenX + (window.outerWidth - w) / 2,
+                          ),
                         ),
                         top = Math.max(
                           0,
-                          Math.round(window.screenY + (window.outerHeight - h) / 2),
+                          Math.round(
+                            window.screenY + (window.outerHeight - h) / 2,
+                          ),
                         );
                       const win = window.open(
-                        "https://pobb.in/",
-                        "pobbin",
+                        url,
+                        "poeninja",
                         `popup,width=${w},height=${h},left=${left},top=${top}`,
                       );
                       if (!win) {
@@ -461,11 +498,11 @@ function Workspace() {
                       win.opener = null;
                       win.focus();
                       notify(
-                        "pobb.in popup pencerede açıldı. Bağlantıyı kopyalayıp Panodan yapıştır'a basın.",
+                        "poe.ninja açıldı. Import Code for Path of Building kodunu kopyalayıp Panodan yakala ve aktar'a basın.",
                       );
                     }}
                   >
-                    pobb.in aç
+                    poe.ninja aç
                   </Button>
                   {init.local && (
                     <Button disabled={busy} value="fixture" variant="outline">
