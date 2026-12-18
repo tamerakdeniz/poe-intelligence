@@ -858,16 +858,6 @@ dialog.gate::backdrop {
 dialog.members {
   width: min(720px, 94vw);
 }
-dialog.pobbin {
-  width: min(960px, 94vw);
-}
-dialog.pobbin iframe {
-  width: 100%;
-  height: min(65vh, 620px);
-  border: 1px solid var(--edge);
-  background: #0e1013;
-  margin: 12px 0;
-}
 dialog.members li {
   display: flex;
   flex-wrap: wrap;
