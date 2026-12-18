@@ -87,8 +87,11 @@ function Workspace() {
     [game, setGame] = useState(false),
     loginDialog = useRef<HTMLDialogElement>(null),
     passwordDialog = useRef<HTMLDialogElement>(null),
+    codeInput = useRef<HTMLTextAreaElement>(null),
+    fileInput = useRef<HTMLInputElement>(null),
     [msg, notify] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [dragging, setDragging] = useState(false);
   const session = useQuery({
     queryKey: ["init"],
     queryFn: () => query<Init>({ view: "init" }),
@@ -294,9 +297,11 @@ function Workspace() {
             />
             <section>
               <h2>Build içe aktar</h2>
-                <p>
-                Path of Building kodu saklanır. Kodu yenile aynı metni yeniden
-                çalıştırır. Oyun hesabına girilmez.
+              <p>
+                Path of Building 2 kodu, <code>pobb.in</code> bağlantısı veya{" "}
+                <code>.xml</code> build dosyası yapıştırabilir ya da sürükleyip
+                bırakabilirsiniz. Bağlantı veya kod saklanır; Kodu yenile aynı
+                kaynaktan günceller.
               </p>
               <form
                 onSubmit={(e) => {
@@ -344,13 +349,88 @@ function Workspace() {
                   ))}
                 </div>
                 <textarea
-                  placeholder="Path of Building 2 import kodu"
+                  ref={codeInput}
+                  placeholder="Path of Building 2 import kodu, https://pobb.in/... bağlantısı veya .xml dosyasını buraya sürükleyin"
                   rows={5}
                   name="code"
+                  aria-label="Build kodu, paylaşım bağlantısı veya XML"
+                  style={
+                    dragging
+                      ? { outline: "2px dashed currentColor", outlineOffset: 2 }
+                      : undefined
+                  }
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={async (e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (!file) return;
+                    if (file.size > 4 * 1024 * 1024) {
+                      notify("Dosya 4 MiB sınırını aşıyor.");
+                      return;
+                    }
+                    const text = await file.text();
+                    if (codeInput.current) codeInput.current.value = text;
+                    notify(`${file.name} yüklendi. İçe aktar'a basın.`);
+                  }}
+                />
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".xml,.txt,text/xml,application/xml,text/plain"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (file.size > 4 * 1024 * 1024) {
+                      notify("Dosya 4 MiB sınırını aşıyor.");
+                      return;
+                    }
+                    const text = await file.text();
+                    if (codeInput.current) codeInput.current.value = text;
+                    notify(`${file.name} yüklendi. İçe aktar'a basın.`);
+                  }}
                 />
                 <div className="flex flex-wrap gap-3">
                   <Button disabled={busy} value="import">
                     İçe aktar
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const text = (
+                          await navigator.clipboard.readText()
+                        ).trim();
+                        if (!text) {
+                          notify("Pano boş.");
+                          return;
+                        }
+                        if (codeInput.current) codeInput.current.value = text;
+                        notify("Panodan yapıştırıldı. İçe aktar'a basın.");
+                      } catch {
+                        notify(
+                          "Panoya erişilemedi. Kutuya Ctrl/Cmd+V ile yapıştırın.",
+                        );
+                      }
+                    }}
+                  >
+                    Panodan yapıştır
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    .xml dosyası seç
                   </Button>
                   {init.local && (
                     <Button disabled={busy} value="fixture" variant="outline">
