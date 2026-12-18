@@ -1,5 +1,13 @@
 import { useRef, useState } from "react";
-import { Anvil, ArrowRightLeft, Gem, Hourglass, Shield } from "lucide-react";
+import {
+  Anvil,
+  ArrowRightLeft,
+  Check,
+  Copy,
+  Gem,
+  Hourglass,
+  Shield,
+} from "lucide-react";
 import type { Props } from "./page";
 import type { Build } from "../lib/parser";
 import { parseItem, type Item } from "../lib/item";
@@ -92,25 +100,49 @@ function ItemInspector({ item, slot }: { item: Item; slot: string }) {
     </div>
   );
 }
+function formatAllItems(
+  activeItemSet: number,
+  list: Array<Item & { slot: string; node?: number }>,
+) {
+  const header = `ItemSet ${activeItemSet}`;
+  const blocks = list.map((i) => {
+    const label = "node" in i && i.node != null ? `Jewel #${i.node}` : i.slot;
+    const body = i.raw?.trim()
+      ? i.raw.trim()
+      : [
+          `Rarity: ${i.rarity}`,
+          i.name,
+          i.base,
+          ...describe(i).map(([k, v]) => `${k}: ${v}`),
+          ...i.mods.map((m) => m.raw.replace(/\{[^{}]+\}/g, "")),
+        ]
+          .filter(Boolean)
+          .join("\n");
+    return `=== ${label} ===\n${body}`;
+  });
+  return `${header}\n\n${blocks.join("\n\n")}`;
+}
 export function Relics({
   x,
   view,
   history,
   selection,
   navigate,
+  notify,
   to,
   setTo,
   goals,
 }: { x: Build; to: string; setTo: (v: string) => void; goals: string[] } & Pick<
   Props,
-  "view" | "history" | "selection" | "navigate"
+  "view" | "history" | "selection" | "navigate" | "notify"
 >) {
   const items = [
     ...x.equipment,
     ...x.jewels.map((j) => ({ ...j, slot: "Jewel", node: j.node })),
   ];
   const [selected, pick] = useState(selection.slot ?? ""),
-    [text, write] = useState("");
+    [text, write] = useState(""),
+    [copied, setCopied] = useState(false);
   const tag = (i: (typeof items)[number]) =>
     "node" in i ? "Jewel #" + i.node : i.slot;
   const item = items.find((i) => tag(i) === selected) ?? items[0];
@@ -211,6 +243,27 @@ export function Relics({
           <h2>
             <Shield />
             ItemSet {x.activeItemSet}
+            <button
+              type="button"
+              aria-label="Tüm eşyaları özellikleriyle kopyala"
+              title="Tüm eşyaları özellikleriyle kopyala"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    formatAllItems(x.activeItemSet, items),
+                  );
+                  setCopied(true);
+                  notify(
+                    `ItemSet ${x.activeItemSet} içindeki ${items.length} eşya tüm özellikleriyle panoya kopyalandı.`,
+                  );
+                  window.setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  notify("Panoya kopyalanamadı.");
+                }
+              }}
+            >
+              {copied ? <Check size={16} /> : <Copy size={16} />}
+            </button>
           </h2>
           <small>
             {x.equipment.length} eşya · {x.jewels.length} jewel
