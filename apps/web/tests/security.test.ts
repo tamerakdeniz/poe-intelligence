@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { demo } from "../lib/auth";
 import { embedded, hash } from "../lib/db";
 import { save, append } from "../lib/store";
-import { characters, tokens } from "../lib/schema";
+import { characters, profiles, tokens } from "../lib/schema";
 import { sample, encode } from "./sample";
 import { parse } from "../lib/parser";
 import { prices, refresh } from "../lib/market";
@@ -31,14 +31,12 @@ afterAll(async () => {
 test("private, scoped, expired, revoked, owner, rate, public whitelist", async () => {
   vi.stubEnv("OWNER_IDS", demo);
   expect((await GET(request("v1/characters", false))).status).toBe(401);
-  await db
-    .insert(tokens)
-    .values({
-      hash: hash(key),
-      scope: "character",
-      owner: demo,
-      expires: new Date(0),
-    });
+  await db.insert(tokens).values({
+    hash: hash(key),
+    scope: "character",
+    owner: demo,
+    expires: new Date(0),
+  });
   expect((await GET(request("v1/characters"))).status).toBe(401);
   await db.update(tokens).set({ expires: new Date(Date.now() + 60000) });
   const ok = await GET(request("v1/characters"));
@@ -96,6 +94,46 @@ test("MCP araç keşfi ve scope", async () => {
   );
   expect(names).toContain("analyze_upgrade");
   expect(names).not.toContain("get_stash");
+});
+test("askıya alınmış hesabın geçerli anahtarı REST ve MCP erişimi vermez", async () => {
+  vi.stubEnv("OWNER_IDS", demo);
+  vi.stubEnv("ENABLE_MCP", "true");
+  const value = "b".repeat(64);
+  await db.insert(tokens).values({
+    owner: demo,
+    hash: hash(value),
+    expires: new Date(Date.now() + 60000),
+    scope: "all",
+  });
+  const headers = { Authorization: "Bearer " + value };
+  await db
+    .update(profiles)
+    .set({ status: "suspended" })
+    .where(eq(profiles.id, demo));
+  try {
+    expect(
+      (
+        await GET(
+          new Request("https://example.org/api/v1/characters", { headers }),
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await POST(
+          new Request("https://example.org/api/mcp", {
+            method: "POST",
+            headers,
+          }),
+        )
+      ).status,
+    ).toBe(401);
+  } finally {
+    await db
+      .update(profiles)
+      .set({ status: "active" })
+      .where(eq(profiles.id, demo));
+  }
 });
 test("fiyat, aktif liste, soğuma, kaynak zamanı", async () => {
   vi.stubEnv("ENABLE_MARKET_WATCHLIST", "true");

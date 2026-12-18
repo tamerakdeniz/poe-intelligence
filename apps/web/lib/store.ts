@@ -98,21 +98,6 @@ export async function keptCode(db: DB, owner: string, id: string) {
     .limit(1);
   return row?.code ?? null;
 }
-export async function directory(db: DB) {
-  return db
-    .select(roster)
-    .from(c)
-    .innerJoin(accounts, eq(accounts.id, c.account))
-    .orderBy(c.name);
-}
-export async function characterOwner(db: DB, id: string) {
-  const [row] = await db
-    .select({ owner: c.owner })
-    .from(c)
-    .where(eq(c.id, id))
-    .limit(1);
-  return row?.owner ?? null;
-}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 async function ensure(tx: Tx, owner: string, p: typeof seed) {
   await tx.insert(profiles).values({ id: owner }).onConflictDoNothing();

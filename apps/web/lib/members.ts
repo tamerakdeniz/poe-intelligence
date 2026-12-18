@@ -43,7 +43,7 @@ export async function membership(db: DB, id: string) {
   const admin = allowed(id) || row?.role === "admin";
   return {
     admin,
-    active: admin || row?.status === "active",
+    active: row ? row.status === "active" : admin,
     email: row?.email ?? "",
     status: row?.status ?? (admin ? "active" : "missing"),
     permissions: admin ? [...powers] : (row?.permissions ?? []),
@@ -55,14 +55,14 @@ export async function ask(db: DB, email: string) {
     .from(profiles)
     .where(eq(profiles.email, email))
     .limit(1);
-  if (known) throw Error("Bu adresin üyeliği var");
+  if (known) return;
   const [existing] = await db
     .select()
     .from(requests)
     .where(eq(requests.email, email))
     .limit(1);
   if (existing?.status === "pending") return;
-  if (existing?.status === "accepted") throw Error("Bu adresin üyeliği var");
+  if (existing?.status === "accepted") return;
   if (existing)
     await db
       .update(requests)

@@ -21,6 +21,7 @@ export async function query<T>(
   const key = owner + url;
   try {
     const r = await fetch(url);
+    if (r.status === 403) return Promise.reject(Error("Erişim izni yok"));
     if (r.status === 401) return Promise.reject(Error("Giriş gerekli"));
     if (r.status === 503 && params.view === "init") {
       const session = await r.json();

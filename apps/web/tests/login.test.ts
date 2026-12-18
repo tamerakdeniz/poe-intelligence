@@ -5,7 +5,8 @@ import { GET, POST } from "../app/api/workspace/route";
 import { embedded } from "../lib/db";
 import { save } from "../lib/store";
 import { parse } from "../lib/parser";
-import { characters } from "../lib/schema";
+import * as game from "../lib/game";
+import { characters, profiles } from "../lib/schema";
 import { encode, sample } from "./sample";
 const state = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
@@ -52,7 +53,7 @@ test("izin listesi, oturum ve çıkış • Supabase test adaptörü", async () 
   expect((await logout("https://example.org")).status).toBe(200);
   expect(await identity()).toBeNull();
 });
-test("girişsiz arşiv okunur, yazma kapalı", async () => {
+test("girişsiz ve askıya alınmış oturumlar arşive erişemez", async () => {
   state.clear();
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("VERCEL", "1");
@@ -79,12 +80,17 @@ test("girişsiz arşiv okunur, yazma kapalı", async () => {
     const body = await init.json();
     expect(body.guest).toBe(true);
     expect(body.owner).toBe("");
-    expect(body.characters.map((c: { id: string }) => c.id)).toContain(
-      character,
-    );
+    expect(body.characters).toEqual([]);
     expect(JSON.stringify(body)).not.toContain(demo);
-    expect((await read("history", character)).status).toBe(200);
-    expect((await read("records", character)).status).toBe(401);
+    for (const view of [
+      "history",
+      "series",
+      "build",
+      "records",
+      "tokens",
+      "usage",
+    ])
+      expect((await read(view, character)).status).toBe(401);
     const write = await POST(
       new Request("https://example.org/api/workspace", {
         method: "POST",
@@ -96,6 +102,42 @@ test("girişsiz arşiv okunur, yazma kapalı", async () => {
       }),
     );
     expect(write.status).toBe(401);
+    state.set("__Host-poe", "test");
+    expect((await read("history", character)).status).toBe(200);
+    const list = vi
+      .spyOn(game, "listGame")
+      .mockRejectedValueOnce(Error("database params: private-refresh-token"));
+    const failed = await POST(
+      new Request("https://example.org/api/workspace", {
+        method: "POST",
+        headers: {
+          origin: "https://example.org",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ op: "game", action: "list" }),
+      }),
+    );
+    expect(list).toHaveBeenCalled();
+    list.mockRestore();
+    expect(failed.status).toBe(422);
+    expect(await failed.text()).not.toContain("private-refresh-token");
+    vi.stubEnv("OWNER_IDS", "");
+    await db
+      .update(profiles)
+      .set({ status: "suspended" })
+      .where(eq(profiles.id, demo));
+    for (const view of [
+      "init",
+      "history",
+      "series",
+      "build",
+      "records",
+      "tokens",
+      "usage",
+      "members",
+    ])
+      expect((await read(view, character)).status).toBe(403);
+    state.clear();
   } finally {
     await db.$client.close();
     if (previous) scope.poedb = previous;

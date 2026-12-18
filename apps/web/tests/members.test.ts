@@ -3,7 +3,6 @@ import { demo } from "../lib/auth";
 import { embedded } from "../lib/db";
 import {
   accept,
-  ask,
   changeOwnPassword,
   dropCharacter,
   roster,
@@ -30,7 +29,10 @@ vi.mock("@supabase/supabase-js", () => ({
           data: { user: { id: member } },
           error: null,
         }),
-        updateUserById: async () => ({ data: { user: { id: member } }, error: null }),
+        updateUserById: async () => ({
+          data: { user: { id: member } },
+          error: null,
+        }),
       },
       getUser: async () => ({ data: { user: null } }),
       signInWithPassword: async ({ password }: { password: string }) =>
@@ -42,7 +44,10 @@ vi.mock("@supabase/supabase-js", () => ({
               },
               error: null,
             }
-          : { data: { session: null, user: null }, error: { message: "invalid" } },
+          : {
+              data: { session: null, user: null },
+              error: { message: "invalid" },
+            },
     },
   }),
 }));
@@ -64,16 +69,18 @@ test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
       new Request("https://example.org/api/workspace?view=members"),
     );
     expect(denied.status).toBe(401);
-    const asked = await POST(
-      new Request("https://example.org/api/workspace", {
-        method: "POST",
-        headers: {
-          origin: "https://example.org",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ op: "request", email: "exile@example.org" }),
-      }),
-    );
+    const requestAccess = () =>
+      POST(
+        new Request("https://example.org/api/workspace", {
+          method: "POST",
+          headers: {
+            origin: "https://example.org",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ op: "request", email: "exile@example.org" }),
+        }),
+      );
+    const asked = await requestAccess();
     expect(asked.status).toBe(200);
     const { pending } = await roster(db);
     expect(pending.map((row) => row.email)).toEqual(["exile@example.org"]);
@@ -84,11 +91,22 @@ test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
       changeOwnPassword("exile@example.org", member, "archive-pass", "short"),
     ).rejects.toThrow(/8/);
     await expect(
-      changeOwnPassword("exile@example.org", member, "wrong-pass", "fresh-archive"),
+      changeOwnPassword(
+        "exile@example.org",
+        member,
+        "wrong-pass",
+        "fresh-archive",
+      ),
     ).rejects.toThrow(/yanlış/);
     expect(
-      (await changeOwnPassword("exile@example.org", member, "archive-pass", "fresh-archive"))
-        .access_token,
+      (
+        await changeOwnPassword(
+          "exile@example.org",
+          member,
+          "archive-pass",
+          "fresh-archive",
+        )
+      ).access_token,
     ).toBe("renewed");
     const own = await POST(
       new Request("https://example.org/api/workspace", {
@@ -113,7 +131,10 @@ test("talep, davet, karakter silme ve yetkisiz yönetim", async () => {
     await wipe(db, member);
     expect((await roster(db)).characters).toEqual([]);
     await expect(wipe(db, demo)).rejects.toThrow(/Yönetici/);
-    await expect(ask(db, "exile@example.org")).rejects.toThrow(/üyeliği var/);
+    const repeated = await requestAccess();
+    expect(repeated.status).toBe(asked.status);
+    expect(await repeated.json()).toEqual(await asked.json());
+    expect((await roster(db)).pending).toEqual([]);
   } finally {
     await db.$client.close();
     if (previous) scope.poedb = previous;

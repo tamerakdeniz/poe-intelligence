@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { z } from "zod";
 import { eq, and, sql, count } from "drizzle-orm";
-import { allowed, local, identity, login, remember, forget } from "../../../lib/auth";
+import { local, identity, login, remember, forget } from "../../../lib/auth";
 import {
   accept,
   ask,
@@ -22,8 +22,6 @@ import { database, hash } from "../../../lib/db";
 import { json, body, headers, rate } from "../../../lib/access";
 import {
   list,
-  directory,
-  characterOwner,
   save,
   keepCode,
   keptCode,
@@ -57,7 +55,6 @@ const flags = () =>
       "GGG_OAUTH",
     ].map((k) => [k, k === "GGG_OAUTH" ? ready() : flag(k)]),
   );
-const guestRead = new Set(["history", "series", "build"]);
 function readCode(code: string) {
   try {
     return parse(code);
@@ -79,10 +76,6 @@ export async function GET(r: Request) {
           r.headers.get("x-forwarded-for")?.split(",")[0] || "local"
         ).slice(0, 64);
         if (!(await rate(db, "public:init:" + ip, 120))) return json(null, 429);
-        const characters = (await directory(db)).map((row) => ({
-          ...row,
-          share: null,
-        }));
         return json({
           owner: "",
           guest: true,
@@ -90,7 +83,7 @@ export async function GET(r: Request) {
           permissions: [],
           local: false,
           flags: {},
-          characters,
+          characters: [],
         });
       }
       const info = {
@@ -99,8 +92,9 @@ export async function GET(r: Request) {
         local: local(),
         flags: flags(),
       };
+      const access = await membership(db, session);
+      if (!local() && !access.active) return json(null, 403);
       try {
-        const access = await membership(db, session);
         return json({
           ...info,
           admin: access.admin,
@@ -111,12 +105,14 @@ export async function GET(r: Request) {
         return json({ ...info, unavailable: true }, 503);
       }
     }
-    if (!session && !guestRead.has(view || "")) return json(null, 401);
-    if (view === "members" && session) {
-      if (!(await membership(db, session)).admin) return json(null, 403);
+    if (!session) return json(null, 401);
+    const access = await membership(db, session);
+    if (!local() && !access.active) return json(null, 403);
+    if (view === "members") {
+      if (!access.admin) return json(null, 403);
       return json(await roster(db));
     }
-    if (view === "tokens" && session) {
+    if (view === "tokens") {
       return json(
         await db
           .select({
@@ -129,7 +125,7 @@ export async function GET(r: Request) {
           .where(eq(tokens.owner, session)),
       );
     }
-    if (view === "usage" && session) {
+    if (view === "usage") {
       const [stats] = await db
         .select({
           total: count(),
@@ -145,14 +141,7 @@ export async function GET(r: Request) {
     }
     const id = z.string().uuid().parse(q.get("id"));
     const page = z.coerce.number().int().min(0).max(10000).parse(q.get("page"));
-    const owner = session ?? (await characterOwner(db, id));
-    if (!owner) return json(null, 404);
-    if (!session) {
-      const ip = (
-        r.headers.get("x-forwarded-for")?.split(",")[0] || "local"
-      ).slice(0, 64);
-      if (!(await rate(db, "public:read:" + ip, 180))) return json(null, 429);
-    }
+    const owner = session;
     if (view === "history") return json(await history(db, owner, id, page));
     if (view === "series")
       return json(
@@ -204,7 +193,7 @@ export async function POST(r: Request) {
       return (await login(
         z.string().email().parse(data.email),
         z.string().max(256).parse(data.password),
-        async (id) => allowed(id) || (await membership(await database(), id)).active,
+        async (id) => (await membership(await database(), id)).active,
       ))
         ? json(true)
         : json(null, 401);
@@ -215,8 +204,8 @@ export async function POST(r: Request) {
       if (!(await rate(db, "public:request:" + ip, 8))) return json(null, 429);
       try {
         await ask(db, z.string().email().parse(data.email));
-      } catch (e) {
-        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      } catch {
+        return json({ error: "Talep alınamadı." }, 422);
       }
       return json(true);
     }
@@ -236,8 +225,8 @@ export async function POST(r: Request) {
           z.string().max(256).parse(data.next),
         );
         await remember(session.access_token, session.expires_in);
-      } catch (e) {
-        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      } catch {
+        return json({ error: "Parola güncellenemedi. Mevcut parolayı ve yeni parolanın uzunluğunu kontrol edin." }, 422);
       }
       return json(true);
     }
@@ -289,8 +278,8 @@ export async function POST(r: Request) {
             z.string().uuid().parse(data.character),
           );
         if (action === "wipe") await wipe(db, z.string().uuid().parse(data.user));
-      } catch (e) {
-        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      } catch {
+        return json({ error: "Üyelik işlemi tamamlanamadı." }, 422);
       }
       return json(true);
     }
@@ -329,8 +318,8 @@ export async function POST(r: Request) {
           z.string().trim().min(1).max(120).parse(data.name),
         );
         return json({ character: saved.character, added: saved.added });
-      } catch (e) {
-        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      } catch {
+        return json({ error: "Oyun hesabı işlemi tamamlanamadı. Bağlantınızı kontrol edin." }, 422);
       }
     }
     if (op === "import" || (op === "fixture" && local())) {

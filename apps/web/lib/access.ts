@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { limits, tokens } from "./schema";
 import { hash, type DB } from "./db";
+import { membership } from "./members";
 import { allowed } from "./auth";
 export const headers = {
   "Cache-Control": "private, no-store",
@@ -39,9 +40,9 @@ export async function bearer(db: DB, r: Request, scope: string) {
         isNull(tokens.revoked),
       ),
     );
-  return t && allowed(t.owner) && (t.scope === "all" || t.scope === scope)
-    ? t.owner
-    : null;
+  if (!t || !allowed(t.owner) || (t.scope !== "all" && t.scope !== scope))
+    return null;
+  return (await membership(db, t.owner)).active ? t.owner : null;
 }
 export async function body(r: Request, max = 1000000) {
   const stream = r.body?.getReader();

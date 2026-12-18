@@ -187,7 +187,6 @@ function Workspace() {
       window.history.replaceState(null, "", "/");
   }, [kept]);
   const shown = init ?? empty;
-  const locked = !!init?.guest && view >= 10;
   const stale = session.data?.stale || h.data?.stale || h.isError;
   const props = {
     view,
@@ -268,17 +267,7 @@ function Workspace() {
             <h2>Arşiv açılamadı</h2>
             <p>{session.error?.message || "Bağlantı kurulamadı."}</p>
           </section>
-        ) : locked ? (
-          <section>
-            <h2>Bu bölüm oturum ister</h2>
-            <p>
-              Kayıtlı karakterlerin ekipmanı, becerileri ve geçmişi açık.
-              İçe aktarma, kayıt ve ayarlar için giriş gerekir. Yeni üyelik
-              yok.
-            </p>
-            <Button onClick={() => setGate(true)}>Giriş yap</Button>
-          </section>
-        ) : init.guest && !ch ? (
+        ) : init.guest ? (
           <>
             <Hero
               name="PoE Intelligence"
@@ -286,8 +275,9 @@ function Workspace() {
               meta="Kayıtlı karakter arşivi"
             />
             <section>
-              <h2>Kayıtlı karakter yok</h2>
-              <p>Arşiv boş. Karakter eklemek giriş ister.</p>
+              <h2>Arşivinize giriş yapın</h2>
+              <p>Karakterlerinizi ve gelişim geçmişinizi görüntülemek için giriş yapın.</p>
+              <Button onClick={() => setGate(true)}>Giriş yap</Button>
             </section>
           </>
         ) : (!ch || modal) && !stale ? (
