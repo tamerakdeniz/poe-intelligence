@@ -6,4 +6,4 @@ REST ve MCP yalnızca hash olarak saklanan 256 bit bearer anahtarları kullanır
 
 Girdi sınırları 512 KiB sıkıştırılmış, 4 MiB açılmış XML ve 2 MB normalize veri. DTD, bozuk XML, tekrar eden ID ve aşırı derinlik reddedilir. Bilinmeyen mod satırları metin olarak gösterilir. Yedeklerde checksum kimlik doğrulamaz. Yalnızca güvenilen özel dosyaları geri yükleyin.
 
-Canlı öncesi iki gerçek hesapla izolasyon, oturum, RLS ve anahtar iptali test edin. Sunucu ve proxy loglarında Authorization, Cookie ve istek gövdesini kaydetmeyin. Uygulama [GGG geliştirici belgeleri](https://www.pathofexile.com/developer/docs) dışındaki bağlantıları kullanmaz.
+Canlı öncesi iki gerçek hesapla izolasyon, oturum, RLS ve anahtar iptali test edin. Sunucu ve proxy loglarında Authorization, Cookie ve istek gövdesini kaydetmeyin. Uygulama yalnızca resmi [GGG geliştirici belgeleri](https://www.pathofexile.com/developer/docs) kapsamındaki OAuth/API uçlarına ve isteğe bağlı build aktarımında izinli `pobb.in` / `pastebin.com` ham paylaşım uçlarına bağlanır.

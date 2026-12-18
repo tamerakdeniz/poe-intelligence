@@ -1,6 +1,6 @@
 # PoE Intelligence
 
-WynxuS için Türkçe PoE 2 karakter günlüğü. PoB 2 hesaplama çıktısını okur. GGG hesabına bağlanmaz. Ad, hesap, platform ve lig kullanıcı beyanıdır.
+Türkçe Path of Exile 2 karakter günlüğü ve gelişim arşivi. Path of Building 2 kodlarını (`pobb.in`/`pastebin.com` paylaşım bağlantıları ve `.xml` dosyaları dahil) okur; resmi GGG OAuth anahtarları tanımlandığında kullanıcı onayıyla resmi Path of Exile API'sinden karakter çekebilir.
 
 ## Yerel kullanım
 
