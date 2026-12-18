@@ -545,7 +545,8 @@ function Workspace() {
           </form>
         </dialog>
       )}
-      {(game || (kept === "1" && init && !init.guest)) && (
+      {init?.flags.GGG_OAUTH &&
+        (game || (kept === "1" && !init.guest)) && (
         <GameLink
           close={() => {
             setGame(false);

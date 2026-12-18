@@ -42,7 +42,7 @@ import { tokens, characters, snapshots } from "../../../lib/schema";
 import { parse, planner } from "../../../lib/parser";
 import { refresh } from "../../../lib/market";
 import { capture, listGame, start } from "../../../lib/game";
-import { realms } from "../../../lib/ggg";
+import { ready, realms } from "../../../lib/ggg";
 const flag = (key: string) => process.env["ENABLE_" + key] === "true";
 const flags = () =>
   Object.fromEntries(
@@ -54,7 +54,7 @@ const flags = () =>
       "RAW_IMPORT_STORAGE",
       "MULTI_USER",
       "GGG_OAUTH",
-    ].map((k) => [k, k !== "GGG_OAUTH" && flag(k)]),
+    ].map((k) => [k, k === "GGG_OAUTH" ? ready() : flag(k)]),
   );
 const guestRead = new Set(["history", "series", "build"]);
 function readCode(code: string) {

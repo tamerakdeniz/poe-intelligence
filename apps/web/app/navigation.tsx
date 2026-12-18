@@ -174,7 +174,14 @@ export function ArchiveNavigation({
             ) : !pending ? (
               <>
                 {!init.local && (
-                  <Button variant="outline" onClick={game}>
+                  <Button
+                    variant="outline"
+                    disabled={!init.flags.GGG_OAUTH}
+                    title={
+                      init.flags.GGG_OAUTH ? undefined : "Geliştirici izni yok"
+                    }
+                    onClick={game}
+                  >
                     Oyunu bağla
                   </Button>
                 )}

@@ -114,6 +114,10 @@ test("içe aktarılan kod saklanır ve yeniden çalışır", async () => {
   const previous = scope.poedb;
   const db = await (scope.poedb = embedded());
   try {
+    const session = await GET(
+      new Request("https://example.org/api/workspace?view=init"),
+    );
+    expect((await session.json()).flags.GGG_OAUTH).toBe(false);
     const code = encode(sample);
     const send = (body: unknown) =>
       POST(
