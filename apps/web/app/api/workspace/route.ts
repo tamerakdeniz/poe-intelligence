@@ -40,6 +40,7 @@ import {
 } from "../../../lib/store";
 import { tokens, characters, snapshots } from "../../../lib/schema";
 import { parse, planner } from "../../../lib/parser";
+import { resolveCode } from "../../../lib/pob";
 import { refresh } from "../../../lib/market";
 import { capture, listGame, start } from "../../../lib/game";
 import { ready, realms } from "../../../lib/ggg";
@@ -333,17 +334,23 @@ export async function POST(r: Request) {
       }
     }
     if (op === "import" || (op === "fixture" && local())) {
-      const code =
+      const raw =
         op === "fixture"
           ? await readFile(
               process.cwd() + "/../../fixtures/wynxus-pob-import.txt",
               "utf8",
             )
-          : z.string().max(700000).parse(data.code);
+          : z.string().max(4194304).parse(data.code);
+      let code: string;
+      try {
+        code = await resolveCode(raw);
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
       const b = readCode(code);
       if (typeof b === "string") return json({ error: b }, 422);
       const saved = await save(db, owner, b, profile.parse(data));
-      await keepCode(db, owner, saved.character, code);
+      await keepCode(db, owner, saved.character, raw.trim());
       const archive =
         saved.added && !local()
           ? await archiveCode(owner, saved.character, b, code)
@@ -406,8 +413,14 @@ export async function POST(r: Request) {
       return json(true);
     }
     if (op === "replay") {
-      const code = await keptCode(db, owner, id);
-      if (!code) return json({ error: "Kayıtlı kod yok" }, 422);
+      const raw = await keptCode(db, owner, id);
+      if (!raw) return json({ error: "Kayıtlı kod yok" }, 422);
+      let code: string;
+      try {
+        code = await resolveCode(raw);
+      } catch (e) {
+        return json({ error: (e as Error).message.slice(0, 120) }, 422);
+      }
       const b = readCode(code);
       if (typeof b === "string") return json({ error: b }, 422);
       const ch = (await list(db, owner)).find((c) => c.id === id);
