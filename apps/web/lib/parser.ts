@@ -66,7 +66,10 @@ function xml(text: string) {
   return one(root, "PathOfBuilding2") ?? fail("PathOfBuilding2 bekleniyor");
 }
 export function parse(input: string) {
-  const root = xml(decode(input)),
+  const trimmed = input.trim();
+  if (trimmed.startsWith("<") && Buffer.byteLength(trimmed, "utf8") > 4 * 1024 * 1024)
+    fail("XML 4 MiB sınırını aştı");
+  const root = xml(trimmed.startsWith("<") ? trimmed : decode(trimmed)),
     b = one(root, "Build") ?? fail("Build eksik");
   const format = b.a.targetVersion;
   if (format !== "0_1") fail("Desteklenmeyen Path of Building sürümü");

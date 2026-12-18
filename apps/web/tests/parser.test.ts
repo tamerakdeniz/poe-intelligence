@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { describe, test, expect } from "vitest";
 import { decode, parse, planner } from "../lib/parser";
+import { rawUrl, resolveCode } from "../lib/pob";
 import { encode, sample } from "./sample";
 const file = "../../fixtures/wynxus-pob-import.txt";
 describe.skipIf(!existsSync(file))("WynxuS", () => {
@@ -156,3 +157,39 @@ test.skipIf(!existsSync(file))(
     }
   },
 );
+test("ham XML ve paylaşım bağlantısı desteği", async () => {
+  const fromXml = parse('<?xml version="1.0" encoding="UTF-8"?>\n' + sample);
+  expect(fromXml).toEqual(parse(encode(sample)));
+  expect(() => parse("<!DOCTYPE x><PathOfBuilding2/>")).toThrow();
+  expect(() => parse("<" + "x".repeat(4 * 1024 * 1024))).toThrow();
+
+  expect(rawUrl("https://pobb.in/eQVFNoqVZrza")).toBe(
+    "https://pobb.in/eQVFNoqVZrza/raw",
+  );
+  expect(rawUrl("https://www.pobb.in/eQVFNoqVZrza/raw/")).toBe(
+    "https://pobb.in/eQVFNoqVZrza/raw",
+  );
+  expect(rawUrl("pobb.in/eQVFNoqVZrza")).toBe(
+    "https://pobb.in/eQVFNoqVZrza/raw",
+  );
+  expect(rawUrl("https://pastebin.com/AbCd1234")).toBe(
+    "https://pastebin.com/raw/AbCd1234",
+  );
+  expect(rawUrl("https://pastebin.com/raw/AbCd1234")).toBe(
+    "https://pastebin.com/raw/AbCd1234",
+  );
+  expect(rawUrl(encode(sample))).toBeNull();
+  expect(rawUrl(sample)).toBeNull();
+  expect(() => rawUrl("https://evil.example.com/abc")).toThrow();
+  expect(() => rawUrl("https://pobb.in/a/b/c")).toThrow();
+
+  const encoded = encode(sample);
+  const fetched = await resolveCode("https://pobb.in/eQVFNoqVZrza", async (url) => {
+    expect(url).toBe("https://pobb.in/eQVFNoqVZrza/raw");
+    return new Response(encoded, { status: 200 });
+  });
+  expect(parse(fetched)).toEqual(fromXml);
+  await expect(
+    resolveCode("https://pobb.in/eQVFNoqVZrza", async () => new Response("", { status: 404 })),
+  ).rejects.toThrow();
+});
