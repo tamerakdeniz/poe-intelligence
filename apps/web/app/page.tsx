@@ -23,6 +23,7 @@ type Character = {
   account: string;
   platform: string;
   share: string | null;
+  stored?: boolean;
 };
 type Init = {
   owner: string;
@@ -52,6 +53,8 @@ export type Props = {
   init: Init;
   notify: (text: string) => void;
   refresh: () => void;
+  busy?: boolean;
+  replay?: () => void;
 };
 export default function Page() {
   const [client] = useState(
@@ -137,11 +140,15 @@ function Workspace() {
         select(result.character);
         navigate(0);
         notify(
-          result.archive === "failed"
-            ? "Snapshot kaydedildi. Ham arşive yazılamadı."
-            : result.added
-              ? "Snapshot kaydedildi."
-              : "İçerik değişmedi. Mevcut snapshot korundu.",
+          op === "replay"
+            ? result.added
+              ? "Kayıtlı kod yeniden çalıştı. Yeni snapshot kaydedildi."
+              : "Kayıtlı kod yeniden çalıştı. İçerik aynı."
+            : result.archive === "failed"
+              ? "Snapshot kaydedildi. Ham arşive yazılamadı."
+              : result.added
+                ? "Snapshot kaydedildi."
+                : "İçerik değişmedi. Mevcut snapshot korundu.",
         );
       } else {
         open(false);
@@ -187,6 +194,15 @@ function Workspace() {
     refresh,
     navigate,
     selection,
+    busy,
+    replay:
+      !shown.guest && ch?.stored
+        ? () => {
+            const form = new FormData();
+            form.set("id", id);
+            void submit("replay", form);
+          }
+        : undefined,
   };
   return (
     <>
@@ -278,8 +294,9 @@ function Workspace() {
             />
             <section>
               <h2>Build içe aktar</h2>
-              <p>
-                Path of Building kodu saklanır. Oyun hesabına girilmez.
+                <p>
+                Path of Building kodu saklanır. Kodu yenile aynı metni yeniden
+                çalıştırır. Oyun hesabına girilmez.
               </p>
               <form
                 onSubmit={(e) => {

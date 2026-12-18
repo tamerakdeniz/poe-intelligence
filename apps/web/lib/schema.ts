@@ -47,6 +47,7 @@ export const characters = pgTable(
     name: text().notNull(),
     league: text().notNull(),
     share: text().unique(),
+    code: text("import_code"),
   },
   (t) => [
     unique().on(t.owner, t.id),

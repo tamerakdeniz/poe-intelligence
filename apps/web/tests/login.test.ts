@@ -1,9 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { demo, login, identity } from "../lib/auth";
 import { GET, POST } from "../app/api/workspace/route";
 import { embedded } from "../lib/db";
 import { save } from "../lib/store";
 import { parse } from "../lib/parser";
+import { characters } from "../lib/schema";
 import { encode, sample } from "./sample";
 const state = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
@@ -94,6 +96,73 @@ test("girişsiz arşiv okunur, yazma kapalı", async () => {
       }),
     );
     expect(write.status).toBe(401);
+  } finally {
+    await db.$client.close();
+    if (previous) scope.poedb = previous;
+    else delete scope.poedb;
+  }
+});
+test("içe aktarılan kod saklanır ve yeniden çalışır", async () => {
+  state.clear();
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("VERCEL", "");
+  vi.stubEnv("DATABASE_URL", "");
+  vi.stubEnv("APP_ORIGIN", "https://example.org");
+  const scope = globalThis as typeof globalThis & {
+    poedb?: ReturnType<typeof embedded>;
+  };
+  const previous = scope.poedb;
+  const db = await (scope.poedb = embedded());
+  try {
+    const code = encode(sample);
+    const send = (body: unknown) =>
+      POST(
+        new Request("https://example.org/api/workspace", {
+          method: "POST",
+          headers: {
+            origin: "https://example.org",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+    const imported = await send({
+      op: "import",
+      code,
+      name: "WynxuS",
+      account: "wynx#4956",
+      league: "Conquerors of Wraeclast",
+      platform: "PS5",
+    });
+    expect(imported.status).toBe(200);
+    const saved = await imported.json();
+    expect(saved.added).toBe(true);
+    const [row] = await db
+      .select({ code: characters.code })
+      .from(characters)
+      .where(eq(characters.id, saved.character));
+    expect(row.code).toBe(code);
+    const again = await send({ op: "replay", id: saved.character });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({
+      character: saved.character,
+      added: false,
+    });
+    await db
+      .update(characters)
+      .set({ code: null })
+      .where(eq(characters.id, saved.character));
+    expect((await send({ op: "replay", id: saved.character })).status).toBe(
+      422,
+    );
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("DATABASE_URL", "postgres://unused");
+    state.clear();
+    const pub = await GET(
+      new Request("https://example.org/api/workspace?view=init"),
+    );
+    expect(JSON.stringify(await pub.json())).not.toContain(code);
   } finally {
     await db.$client.close();
     if (previous) scope.poedb = previous;

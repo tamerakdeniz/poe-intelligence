@@ -479,6 +479,19 @@ body:has(dialog[open]) {
   width: 14px;
   color: var(--gold);
 }
+.snapshot .replay {
+  margin-left: auto;
+  padding: 4px 10px;
+  min-height: 28px;
+  border: 1px solid #ac814b;
+  background: transparent;
+  color: #f1cf96;
+  font: 12px var(--mono);
+  cursor: pointer;
+}
+.snapshot .replay:disabled {
+  opacity: 0.55;
+}
 .vitals,
 .readings {
   display: grid;

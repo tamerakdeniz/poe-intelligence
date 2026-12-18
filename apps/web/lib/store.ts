@@ -73,11 +73,30 @@ const roster = {
 };
 export async function list(db: DB, owner: string) {
   return db
-    .select(roster)
+    .select({
+      ...roster,
+      stored: sql<boolean>`${c.code} is not null`.as("stored"),
+    })
     .from(c)
     .innerJoin(accounts, eq(accounts.id, c.account))
     .where(eq(c.owner, owner))
     .orderBy(c.name);
+}
+export async function keepCode(
+  db: DB,
+  owner: string,
+  id: string,
+  code: string,
+) {
+  await db.update(c).set({ code }).where(own(owner, id));
+}
+export async function keptCode(db: DB, owner: string, id: string) {
+  const [row] = await db
+    .select({ code: c.code })
+    .from(c)
+    .where(own(owner, id))
+    .limit(1);
+  return row?.code ?? null;
 }
 export async function directory(db: DB) {
   return db

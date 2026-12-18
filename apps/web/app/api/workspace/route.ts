@@ -25,6 +25,8 @@ import {
   directory,
   characterOwner,
   save,
+  keepCode,
+  keptCode,
   history,
   build,
   series,
@@ -55,6 +57,15 @@ const flags = () =>
     ].map((k) => [k, k !== "GGG_OAUTH" && flag(k)]),
   );
 const guestRead = new Set(["history", "series", "build"]);
+function readCode(code: string) {
+  try {
+    return parse(code);
+  } catch (e) {
+    return e instanceof z.ZodError
+      ? "Path of Building şeması geçersiz"
+      : (e as Error).message.slice(0, 100);
+  }
+}
 export async function GET(r: Request) {
   try {
     const session = await identity();
@@ -284,6 +295,7 @@ export async function POST(r: Request) {
     }
     const power: Record<string, string> = {
       import: "characters",
+      replay: "characters",
       fixture: "characters",
       planner: "characters",
       share: "characters",
@@ -328,21 +340,10 @@ export async function POST(r: Request) {
               "utf8",
             )
           : z.string().max(700000).parse(data.code);
-      let b;
-      try {
-        b = parse(code);
-      } catch (e) {
-        return json(
-          {
-            error:
-              e instanceof z.ZodError
-                ? "Path of Building şeması geçersiz"
-                : (e as Error).message.slice(0, 100),
-          },
-          422,
-        );
-      }
+      const b = readCode(code);
+      if (typeof b === "string") return json({ error: b }, 422);
       const saved = await save(db, owner, b, profile.parse(data));
+      await keepCode(db, owner, saved.character, code);
       const archive =
         saved.added && !local()
           ? await archiveCode(owner, saved.character, b, code)
@@ -403,6 +404,22 @@ export async function POST(r: Request) {
         },
       ]);
       return json(true);
+    }
+    if (op === "replay") {
+      const code = await keptCode(db, owner, id);
+      if (!code) return json({ error: "Kayıtlı kod yok" }, 422);
+      const b = readCode(code);
+      if (typeof b === "string") return json({ error: b }, 422);
+      const ch = (await list(db, owner)).find((c) => c.id === id);
+      if (!ch) return json(null, 403);
+      return json(
+        await save(db, owner, b, {
+          name: ch.name,
+          account: ch.account,
+          league: ch.league,
+          platform: ch.platform,
+        }),
+      );
     }
     if (op === "refresh") {
       const ch = (await list(db, owner)).find((c) => c.id === id)!;

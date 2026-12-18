@@ -170,7 +170,15 @@ export function Portrait({ name }: { name: string | null }) {
     />
   );
 }
-export function Overview({ id, history, ch, init, navigate }: Props) {
+export function Overview({
+  id,
+  history,
+  ch,
+  init,
+  navigate,
+  replay,
+  busy,
+}: Props) {
   const latest = history[0],
     s = latest.summary,
     v = s.stats;
@@ -222,6 +230,16 @@ export function Overview({ id, history, ch, init, navigate }: Props) {
             {latest.source === "ggg_api" ? "Path of Exile" : "Path of Building"}
           </span>
           <span>{ch.platform}</span>
+          {replay && (
+            <button
+              type="button"
+              className="replay"
+              disabled={busy}
+              onClick={replay}
+            >
+              Kodu yenile
+            </button>
+          )}
         </div>
       </Hero>
       <div className="vitals" lang="en">
